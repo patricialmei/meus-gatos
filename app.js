@@ -111,9 +111,10 @@ function pickFile() {
 
 /* ---------- modal ---------- */
 function modal(title, html, mount) {
-  modalRoot.innerHTML = `<div class="ovl"><div class="sheet"><h3>${esc(title)}</h3>${html}</div></div>`;
+  modalRoot.innerHTML = `<div class="ovl"><div class="sheet"><div class="shd"><h3>${esc(title)}</h3><button type="button" class="ib shx" aria-label="Fechar">✕</button></div>${html}</div></div>`;
   const o = modalRoot.firstElementChild;
-  o.addEventListener('click', (e) => { if (e.target === o) closeModal(); });
+  o.addEventListener('click', (e) => { if (e.target === o) { closeModal(); if (o.dataset.rr) render(); } });
+  o.querySelector('.shx').onclick = () => { closeModal(); if (o.dataset.rr) render(); };
   mount?.(o.querySelector('.sheet'));
 }
 const closeModal = () => (modalRoot.innerHTML = '');
@@ -136,7 +137,9 @@ function mountTimes(root) {
 const F = (label, name, val = '', type = 'text', extra = '') => `<label class="f">${label}<input type="${type}" name="${name}" value="${esc(val)}" ${extra}></label>`;
 const FT = (label, name, val = '') => `<label class="f">${label}<textarea name="${name}">${esc(val)}</textarea></label>`;
 const FS = (label, name, opts, val = '') => `<label class="f">${label}<select name="${name}"><option value="">-</option>${opts.map((o) => `<option ${o === val ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
-const FL = (label, name, opts, val = '') => { const id = 'dl' + Math.random().toString(36).slice(2, 7); return `<label class="f">${label}<input name="${name}" list="${id}" value="${esc(val)}" autocomplete="off"><datalist id="${id}">${opts.map((o) => `<option>${esc(o)}</option>`).join('')}</datalist></label>`; };
+const pickSel = (opts) => opts.length ? `<span class="pk">▾</span><select tabindex="-1" aria-label="Escolher da lista"><option value="">Escolha da lista…</option>${opts.map((o) => `<option>${esc(o)}</option>`).join('')}</select>` : '';
+const FL = (label, name, opts, val = '', ph = '') => `<label class="f">${label}<div class="pick ${opts.length ? '' : 'np'}"><input name="${name}" value="${esc(val)}" autocomplete="off" placeholder="${esc(ph || (opts.length ? 'Toque em ▾ para escolher ou digite' : ''))}">${pickSel(opts)}</div></label>`;
+document.addEventListener('change', (e) => { const sel = e.target.closest?.('.pick select'); if (!sel || !sel.value) return; const inp = sel.parentElement.querySelector('input'); inp.value = sel.value; sel.value = ''; inp.dispatchEvent(new Event('change', { bubbles: true })); });
 const btns = (canDel) => `<div class="err" hidden></div><button class="btn" type="submit">Salvar</button>${canDel ? '<button type="button" class="btn dg" data-del>Apagar</button>' : ''}<button type="button" class="btn gh" data-close>Cancelar</button>`;
 function formModal(title, html, { onSave, onDel, mount }) {
   modal(title, `<form>${html}${btns(!!onDel)}</form>`, (s) => {
@@ -226,17 +229,18 @@ function recordForm(cat, type, rec = null, preset = {}) {
   for (const [k, l, t, o] of sp.fields || []) html += t === 'select' ? FS(l, 'd_' + k, o, d[k]) : t === 'textarea' ? FT(l, 'd_' + k, d[k]) : F(l, 'd_' + k, d[k] ?? '', t || 'text');
   html += sp.due ? `<div class="two">${F(sp.date, 'date', v.date, 'date')}${F(sp.due, 'due', v.due, 'date')}</div>` : F(sp.date, 'date', v.date, 'date');
   if (sp.ind) html += `<div style="font-size:13px;color:var(--mut);font-weight:700;margin-bottom:6px">Indicadores (opcional)</div>
-    <div class="irow" style="font-size:11px;color:var(--mut);font-weight:800"><span>Nome</span><span>Valor</span><span>Unid.</span><span>Mín</span><span>Máx</span><span></span></div>
-    <div id="inds"></div><datalist id="indn">${IND_NAMES.map((n) => `<option>${n}</option>`).join('')}</datalist><button type="button" class="sb" id="addind" style="margin-bottom:14px">＋ Indicador</button>`;
+    <div id="inds"></div><button type="button" class="sb" id="addind" style="margin-bottom:14px">＋ Indicador</button>`;
   if (sp.photo) html += `<label class="f">${sp.photo}<input type="file" name="photo" accept="image/*"></label>${rec?.photo_path && photoNow(rec.photo_path) ? `<img class="thumb" src="${esc(photoNow(rec.photo_path))}" style="margin:-4px 0 12px">` : ''}`;
   html += FT('Observações', 'notes', rec?.notes);
-  formModal(`${rec ? 'Editar' : 'Novo(a)'} ${sp.label}`, html, {
+  const fem = ['vacina', 'consulta', 'condicao', 'dieta'].includes(type);
+  formModal(`${rec ? 'Editar' : fem ? 'Nova' : 'Novo'} ${sp.label}`, html, {
     mount: (s) => {
       if (!sp.ind) return null;
       const box = s.querySelector('#inds');
       const add = (i = {}) => {
         const r = document.createElement('div'); r.className = 'irow';
-        r.innerHTML = `<input list="indn" placeholder="Creatinina" value="${esc(i.nome)}"><input inputmode="decimal" value="${esc(i.valor ?? '')}"><input value="${esc(i.unid)}"><input inputmode="decimal" value="${esc(i.min ?? '')}"><input inputmode="decimal" value="${esc(i.max ?? '')}"><button type="button">✕</button>`;
+        r.innerHTML = `<div class="ihd"><div class="pick"><input placeholder="Indicador (ex.: Creatinina)" value="${esc(i.nome)}">${pickSel(IND_NAMES)}</div><button type="button" aria-label="Remover indicador">✕</button></div>
+          <div class="ig"><label>Valor<input inputmode="decimal" value="${esc(i.valor ?? '')}"></label><label>Unidade<input value="${esc(i.unid)}" placeholder="mg/dL"></label><label>Mínimo<input inputmode="decimal" value="${esc(i.min ?? '')}"></label><label>Máximo<input inputmode="decimal" value="${esc(i.max ?? '')}"></label></div>`;
         r.querySelector('button').onclick = () => r.remove();
         r.querySelector('input').onchange = (e) => { const prev = lastIndicator(cat.id, e.target.value, null); if (prev) { const ins = r.querySelectorAll('input'); if (!ins[2].value) ins[2].value = prev.unid || ''; if (!ins[3].value) ins[3].value = prev.min ?? ''; if (!ins[4].value) ins[4].value = prev.max ?? ''; } };
         box.appendChild(r);
@@ -541,6 +545,7 @@ function openBell() {
     return `<div class="row"><span style="font-size:22px">📦</span><div class="g"><b>${esc(x.stock.name)} acabando</b><span class="sub">${esc(x.cat.name)} · restam ${br(x.stock.stock)} doses</span></div><span class="bd bad">repor</span></div>`;
   }).join('') : '<div class="empty" style="text-align:center;padding:20px">Tudo feito por hoje 🎉</div>';
   modal('O que falta hoje', `<div class="sub" style="margin:-8px 0 10px">Toque para marcar como feito.</div>${html}<button type="button" class="btn gh" data-close>Fechar</button>`, (s) => {
+    s.parentElement.dataset.rr = '1';
     s.querySelector('[data-close]').onclick = () => { closeModal(); render(); };
     s.addEventListener('click', async (e) => { const el = e.target.closest('[data-bell]'); if (!el) return; el.classList.add('done'); el.querySelector('.bx').textContent = '✓'; await ACT.toggle(el); openBell(); });
   });
@@ -784,36 +789,40 @@ function viewCotacao() {
   const qs = S.quotes.filter((q) => (q.categoria || 'racao') === cat).sort((a, b) => qd(a).localeCompare(qd(b)));
   const groups = {}; qs.forEach((q) => (groups[mon(qd(q))] ||= []).push(q));
   const bestOf = (l) => { const v = l.filter(ppk); return v.length ? v.reduce((a, b) => (ppk(a) <= ppk(b) ? a : b)) : null; };
-  const row = (q, best) => `<tr class="${best && q && q.id === best.id ? 'best' : ''} ${q?.escolhido ? 'pick' : ''}" data-qid="${q?.id || ''}">
-    <td><input data-f="data" type="date" value="${q ? esc(qd(q)) : todayISO()}"></td><td><input data-f="loja" value="${esc(q?.loja)}" placeholder="Cobasi"></td><td><input data-f="marca" value="${esc(q?.marca)}" placeholder="${ph}"></td>
-    <td><input data-f="peso_kg" inputmode="decimal" value="${q?.peso_kg != null ? br(q.peso_kg) : ''}" placeholder="10,1"></td><td><input data-f="preco" inputmode="decimal" value="${q?.preco != null ? br(q.preco) : ''}" placeholder="150"></td>
-    <td class="pk">${q && ppk(q) ? 'R$ ' + br(ppk(q).toFixed(2)) + (best && q.id === best.id ? ' 🏆' : '') : ''}</td>
-    <td>${q ? `<button class="pkb ${q.escolhido ? 'on' : ''}" data-act="qPick" data-qid="${q.id}" title="Marcar como escolhido">${q.escolhido ? '✅' : '☐'}</button>` : ''}</td><td>${q ? `<button data-act="delQ" data-qid="${q.id}">✕</button>` : ''}</td></tr>`;
-  const table = (l, withNew) => { const best = bestOf(l); return `<table class="qt"><tr><th>Data</th><th>Loja</th><th>Marca</th><th>Peso (kg)</th><th>Preço (R$)</th><th>R$/kg</th><th>Escolhido</th><th></th></tr>${l.map((q) => row(q, best)).join('')}${withNew ? row(null) : ''}</table>`; };
+  const card = (q, best) => `<div class="qc ${best && q.id === best.id ? 'best' : ''} ${q.escolhido ? 'pick' : ''}" data-act="editQ" data-qid="${q.id}">
+    <button class="pkb" data-act="qPick" data-qid="${q.id}" aria-label="Marcar como escolhido">${q.escolhido ? '✅' : '◻️'}</button>
+    <div class="qm"><b>${esc(q.marca || 'Sem marca')}</b><span class="sub">${esc(q.loja || 'Loja?')} · ${q.peso_kg != null ? br(q.peso_kg) + ' kg' : '? kg'} · ${q.preco != null ? 'R$ ' + br((+q.preco).toFixed(2)) : 'R$ ?'}</span><span class="sub">${fd(qd(q))}</span></div>
+    <div class="qp">${ppk(q) ? `<b>R$ ${br(ppk(q).toFixed(2))}</b><span class="sub">por kg</span>` : '<span class="sub">-</span>'}${best && q.id === best.id ? '<i>🏆 mais barato</i>' : ''}</div></div>`;
+  const table = (l) => { const best = bestOf(l); return l.length ? [...l].sort((a, b) => (ppk(a) || 1e9) - (ppk(b) || 1e9)).map((q) => card(q, best)).join('') : '<div class="empty">Nenhum preço anotado ainda.</div>'; };
   const cur = groups[curM] || [], best = bestOf(cur), pick = cur.find((q) => q.escolhido);
   const pastM = Object.keys(groups).filter((m) => m !== curM).sort().reverse();
   const hist = pastM.map((m) => { const l = groups[m], b = bestOf(l), pk = l.find((q) => q.escolhido);
-    return `<details class="hm"><summary>${mlabel(m)} <span class="sub">· ${l.length} preço${l.length > 1 ? 's' : ''}${pk ? ` · ✅ ${esc(pk.marca || '')}${pk.loja ? ' na ' + esc(pk.loja) : ''}${ppk(pk) ? ' R$ ' + br(ppk(pk).toFixed(2)) + '/kg' : ''}` : b ? ` · 🏆 ${esc(b.marca || '')} R$ ${br(ppk(b).toFixed(2))}/kg` : ''}</span></summary><div style="overflow-x:auto">${table(l, false)}</div></details>`; }).join('');
+    return `<details class="hm"><summary>${mlabel(m)} <span class="sub">· ${l.length} preço${l.length > 1 ? 's' : ''}${pk ? ` · ✅ ${esc(pk.marca || '')}${pk.loja ? ' na ' + esc(pk.loja) : ''}${ppk(pk) ? ' R$ ' + br(ppk(pk).toFixed(2)) + '/kg' : ''}` : b ? ` · 🏆 ${esc(b.marca || '')} R$ ${br(ppk(b).toFixed(2))}/kg` : ''}</span></summary>${table(l)}</details>`; }).join('');
   const byBrand = {}; qs.filter(ppk).forEach((q) => (byBrand[(q.marca || 'Sem marca').trim()] ||= []).push(q));
   const evo = Object.entries(byBrand).filter(([, l]) => l.length > 1).map(([m, l]) => `<div class="hb"><b>${esc(m)}</b>${l.map((q, i) => { const pr = i ? ppk(l[i - 1]) : null, d = pr ? ppk(q) - pr : 0; return `<div class="hl"><span>${fd(qd(q))}</span><span>${esc(q.loja || '-')} · ${br(q.peso_kg)} kg</span><span>R$ ${br(ppk(q).toFixed(2))}/kg ${pr ? (Math.abs(d) < 0.005 ? '<i class="sub">=</i>' : d > 0 ? '<i style="color:var(--bad)">▲</i>' : '<i style="color:var(--ok)">▼</i>') : ''}</span></div>`; }).join('')}</div>`).join('');
   app.innerHTML = page('cotacao', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1>🛒 Cotação</h1></div>
     <div class="chips" style="margin-bottom:12px">${QCAT.map(([k, i, l]) => `<button class="chip ${k === cat ? 'on' : ''}" data-act="qCat" data-k="${k}">${i} ${l}</button>`).join('')}</div>
     ${best ? `<div class="card" style="border:2px solid var(--ok)"><div class="sub">🏆 ${clab}: mais em conta por quilo neste mês</div><div style="font-size:22px;font-weight:800">${esc(best.marca || '')}${best.loja ? ' na ' + esc(best.loja) : ''}</div><div>R$ ${br(ppk(best).toFixed(2))}/kg · ${br(best.peso_kg)} kg por R$ ${br((+best.preco).toFixed(2))}</div>
       ${pick ? `<div style="margin-top:6px">✅ Escolhido: <b>${esc(pick.marca || '')}${pick.loja ? ' na ' + esc(pick.loja) : ''}</b>${ppk(pick) ? ` · R$ ${br(ppk(pick).toFixed(2))}/kg` : ''}</div>` : ''}</div>` : ''}
-    <div class="card" style="overflow-x:auto" id="qwrap"><div style="font-weight:800;margin-bottom:8px">${cic} Cotação de ${mlabel(curM)}</div>${table(cur, true)}
-      <div class="sub" style="margin-top:8px">Preencha a linha em branco: ela salva sozinha e abre outra embaixo. Marque ☐ no que você comprou. ${cat === 'petisco' ? 'Para sachê, coloque o peso em kg (85 g = 0,085).' : ''}</div>
+    <div class="card" id="qwrap"><h2>${cic} Cotação de ${mlabel(curM)}<span class="sp"></span><button class="sb" data-act="newQ">＋ Preço</button></h2>${table(cur)}
+      <div class="sub" style="margin-top:8px">Toque num preço para editar. Toque em ◻️ para marcar o que você comprou.</div>
       ${hist ? `<div style="font-weight:800;margin:16px 0 4px">📚 Cotações anteriores</div><div class="sub" style="margin-bottom:6px">Cada mês fica salvo aqui. Toque para abrir.</div>${hist}` : '<div class="sub" style="margin-top:8px">📚 No mês que vem, esta cotação vai para o histórico e uma tabela nova começa.</div>'}</div>
     ${evo ? section('📈 Evolução do preço por marca', evo + '<div class="sub" style="margin-top:6px">▲ subiu · ▼ baixou em relação à cotação anterior da mesma marca.</div>') : ''}`);
-  document.getElementById('qwrap').addEventListener('change', async (e) => {
-    const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.f) return;
-    const vals = {}; tr.querySelectorAll('input').forEach((i) => { const f = i.dataset.f; vals[f] = f === 'loja' || f === 'marca' ? i.value.trim() || null : f === 'data' ? i.value || todayISO() : num(i.value); });
-    try {
-      if (tr.dataset.qid) { const { data, error } = await sb.from('price_quotes').update(vals).eq('id', tr.dataset.qid).select().single(); if (error) throw error; S.quotes[S.quotes.findIndex((q) => q.id === data.id)] = data; }
-      else if (['loja', 'marca', 'peso_kg', 'preco'].some((k) => vals[k] !== null)) { const { data, error } = await sb.from('price_quotes').insert({ ...vals, categoria: cat }).select().single(); if (error) throw error; S.quotes.push(data); }
-      else return;
-      const focusF = document.activeElement?.dataset?.f; viewCotacao();
-      if (!tr.dataset.qid && focusF) document.querySelector(`#qwrap > table tr:nth-last-child(2) input[data-f="${focusF}"]`)?.focus();
-    } catch (err) { fail(err); }
+}
+function quoteForm(q) {
+  const cat = q?.categoria || S.qCat || 'racao', ph = QCAT.find((x) => x[0] === cat)[3], uniq = (k) => [...new Set(S.quotes.map((x) => x[k]).filter(Boolean))].sort();
+  formModal(q ? 'Editar preço' : 'Novo preço', `${F('Data', 'data', q?.data || q?.created_at?.slice(0, 10) || todayISO(), 'date')}
+    <div class="two">${FL('Loja', 'loja', uniq('loja'), q?.loja || '', 'Cobasi')}${FL('Marca', 'marca', uniq('marca'), q?.marca || '', ph)}</div>
+    <div class="two">${F('Peso (kg)', 'peso_kg', q?.peso_kg != null ? br(q.peso_kg) : '', 'text', 'inputmode="decimal" placeholder="10,1"')}${F('Preço (R$)', 'preco', q?.preco != null ? br(q.preco) : '', 'text', 'inputmode="decimal" placeholder="150"')}</div>
+    ${cat === 'petisco' ? '<div class="sub" style="margin:-4px 0 10px">Sachê: coloque o peso em kg (85 g = 0,085).</div>' : ''}`, {
+    onSave: async (f) => {
+      const vals = { data: f.get('data') || todayISO(), loja: f.get('loja').trim() || null, marca: f.get('marca').trim() || null, peso_kg: num(f.get('peso_kg')), preco: num(f.get('preco')) };
+      if (!vals.loja && !vals.marca && vals.preco === null) throw new Error('Preencha pelo menos a marca e o preço.');
+      const { data, error } = q ? await sb.from('price_quotes').update(vals).eq('id', q.id).select().single() : await sb.from('price_quotes').insert({ ...vals, categoria: cat }).select().single();
+      if (error) throw error;
+      if (q) S.quotes[S.quotes.findIndex((x) => x.id === q.id)] = data; else S.quotes.push(data);
+    },
+    onDel: q ? async () => { const { error } = await sb.from('price_quotes').delete().eq('id', q.id); if (error) throw error; S.quotes = S.quotes.filter((x) => x.id !== q.id); } : null,
   });
 }
 
@@ -843,6 +852,8 @@ const ACT = {
   agDay: (el) => { S.agDay = el.dataset.d === S.agDay ? '' : el.dataset.d; viewAgenda(); },
   agWeek: (el) => { S.agOff = (S.agOff || 0) + +el.dataset.n; S.agDay = ''; viewAgenda(); },
   qCat: (el) => { S.qCat = el.dataset.k; viewCotacao(); },
+  newQ: () => quoteForm(null),
+  editQ: (el) => quoteForm(S.quotes.find((x) => x.id === el.dataset.qid)),
   async qPick(el) {
     const q = S.quotes.find((x) => x.id === el.dataset.qid); if (!q) return;
     const m = (x) => (x.data || x.created_at || '').slice(0, 7), on = !q.escolhido;
