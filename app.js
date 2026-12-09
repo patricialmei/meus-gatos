@@ -114,7 +114,7 @@ const timesFieldHTML = (label) => `
   </div>`;
 
 /* ---------- autenticação ---------- */
-function renderLogin(msg = '') {
+function renderLogin(msg = '', ok = false) {
   app.innerHTML = `
     <div class="login">
       <div class="logo">🐾</div>
@@ -123,7 +123,7 @@ function renderLogin(msg = '') {
       <form id="login-form">
         <label class="f">E-mail<input type="email" name="email" autocomplete="username" required></label>
         <label class="f">Senha<input type="password" name="password" autocomplete="current-password" required></label>
-        ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
+        ${msg ? `<div class="err"${ok ? ' style="color:var(--ok)"' : ''}>${esc(msg)}</div>` : ''}
         <button class="btn" type="submit">Entrar</button>
         <button class="btn ghost" type="button" id="forgot">Esqueci minha senha</button>
       </form>
@@ -131,9 +131,9 @@ function renderLogin(msg = '') {
   document.getElementById('forgot').addEventListener('click', async () => {
     const email = document.querySelector('#login-form [name=email]').value.trim();
     if (!email) return renderLogin('Digite seu e-mail acima e toque de novo em "Esqueci minha senha".');
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?recuperar=1' });
     if (error) return renderLogin(error.message);
-    renderLogin('Pronto! Se esse e-mail tiver conta, chegou um link para criar uma senha nova. Veja também o spam.');
+    renderLogin('Pronto! Se esse e-mail tiver conta, chegou um link para criar uma senha nova. Veja também o spam.', true);
   });
   document.getElementById('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -156,8 +156,10 @@ function renderNewPassword(msg = '') {
         <label class="f">Repita a senha<input type="password" name="p2" autocomplete="new-password" minlength="6" required></label>
         ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
         <button class="btn" type="submit">Salvar senha</button>
+        ${user ? '<button class="btn ghost" type="button" id="pw-cancel">Cancelar</button>' : ''}
       </form>
     </div>`;
+  document.getElementById('pw-cancel')?.addEventListener('click', () => { recovering = false; route(); });
   document.getElementById('pw-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -232,12 +234,13 @@ async function renderHome() {
       </div></div>`;
   }));
   app.innerHTML = `<div class="wrap">
-    <div class="top"><h1>Meus gatos</h1><button class="icon-btn" id="logout" title="Sair">⎋</button></div>
+    <div class="top"><h1>Meus gatos</h1><button class="icon-btn" id="chpw" title="Trocar senha">🔑</button><button class="icon-btn" id="logout" title="Sair">⎋</button></div>
     <div class="grid">${cards.join('')}
       <div class="card cat-card add-card" id="add-cat">＋ Adicionar gato</div>
     </div></div>`;
   app.querySelectorAll('.cat-card[data-id]').forEach((el) => el.addEventListener('click', () => (location.hash = `#/gato/${el.dataset.id}/hoje`)));
   document.getElementById('add-cat').addEventListener('click', () => catForm(null));
+  document.getElementById('chpw').addEventListener('click', () => { recovering = true; renderNewPassword(); });
   document.getElementById('logout').addEventListener('click', async () => {
     if (confirm('Sair da conta neste aparelho?')) await sb.auth.signOut();
   });
@@ -567,8 +570,13 @@ sb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') { recovering = true; return renderNewPassword(); }
   if (user?.id !== was) route();
 });
+const cameFromRecovery = new URLSearchParams(location.search).has('recuperar');
 const { data: { session } } = await sb.auth.getSession();
 user = session?.user || null;
+if (cameFromRecovery) {
+  history.replaceState(null, '', location.pathname);
+  if (user) recovering = true;
+}
 route();
 
 // recarrega a aba Hoje quando o app volta pro primeiro plano (ex.: virou o dia)
