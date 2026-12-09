@@ -188,3 +188,11 @@ label.f textarea{min-height:72px;resize:vertical}
 .evph{display:inline-block;margin:2px 0 6px}
 .pv{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;font-size:13px}
 .pv img{max-width:94vw;max-height:84vh;border-radius:12px}
+.bar .ib{width:38px;height:38px;font-size:17px}
+.wkn{display:flex;gap:6px;align-items:center;margin-bottom:10px}.wkn .week{flex:1;margin:0}.wkn .ib{width:30px;height:46px;font-size:20px}
+.wd{cursor:pointer}.wd.on{background:var(--p);color:var(--onp)}.wd.on span{color:var(--onp)}.wd.on i.p{background:var(--onp)}
+.embtn{display:flex;align-items:center;gap:12px;width:100%;margin:4px 0 14px;padding:14px 16px;border:2px solid var(--bad);border-radius:18px;background:color-mix(in srgb,var(--bad) 10%,var(--card));color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.embtn span{font-size:28px}.embtn div{flex:1}.embtn b{display:block;color:var(--bad);font-size:17px}.embtn small{color:var(--mut);font-size:12.5px}.embtn i{font-style:normal;font-size:24px;color:var(--bad)}
+.hb{padding:8px 0;border-bottom:1px solid var(--line)}.hb:last-of-type{border:0}.hb>b{display:block;margin-bottom:4px}
+.hl{display:grid;grid-template-columns:74px 1fr auto;gap:8px;font-size:13.5px;padding:2px 0}.hl i{font-style:normal;font-weight:800}
+.chips button{flex-shrink:0;padding:8px 13px;border-radius:14px;border:0;background:var(--card);color:var(--mut);font:inherit;font-weight:700;font-size:14px;white-space:nowrap;cursor:pointer}.chips button.on{background:var(--p);color:var(--onp)}

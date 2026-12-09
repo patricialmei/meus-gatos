@@ -499,7 +499,7 @@ function monitorForm(cat, day = todayISO()) {
 /* ---------- navegação ---------- */
 const NAV = [['inicio', '🏠', 'Início'], ['saude', '💚', 'Saúde'], ['cotacao', '🛒', 'Cotação']];
 const page = (key, html) => `<div class="wrap">${html}</div><nav class="nav">${NAV.map(([k, i, l]) => `<a href="#/${k}" class="${k === key ? 'on' : ''}"><i>${i}</i>${l}</a>`).join('')}</nav>`;
-const petStrip = (route) => `<div class="pets">${S.cats.map((c) => { const u = photoNow(c.photo_path); return `<div class="pet ${c.id === S.sel ? 'on' : ''}" data-act="sel" data-id="${c.id}" data-r="${route}"><div class="av">${u ? `<img src="${esc(u)}" alt="">` : '🐱'}</div><b>${esc(c.name)}</b><span>${esc(age(c.birth_date) || 'gato')}</span></div>`; }).join('')}<div class="pet" data-act="addCat"><div class="av">＋</div><b>Adicionar</b><span>novo gato</span></div></div>`;
+const petStrip = (route) => `<div class="pets">${S.cats.map((c) => { const u = photoNow(c.photo_path); return `<div class="pet ${c.id === S.sel ? 'on' : ''}" data-act="sel" data-id="${c.id}" data-r="${route}"><div class="av">${u ? `<img src="${esc(u)}" alt="">` : '🐱'}</div><b>${esc(c.name)}</b><span>${esc(age(c.birth_date) || 'gato')}</span></div>`; }).join('')}</div>`;
 const emptyCats = () => `<div class="card" style="text-align:center;padding:30px"><div style="font-size:50px">🐱</div><h2 style="justify-content:center">Cadastre seu primeiro gato</h2><button class="btn" data-act="addCat">Adicionar gato</button></div>`;
 
 let renderSeq = 0;
@@ -568,8 +568,7 @@ function weightChartBig(pts) {
 function viewInicio() {
   const nome = S.settings.tutor?.nome, nb = bellItems().length;
   const head = `<div class="bar"><div style="flex:1"><div class="sub">Bem-vinda${nome ? ', ' + esc(nome.split(' ')[0]) : ''}</div><h1>Meus gatos</h1></div>
-    <button class="ib bell" data-act="bell" aria-label="O que falta hoje">🔔${nb ? `<em>${nb}</em>` : ''}</button><button class="ib" data-go="#/perfil" aria-label="Perfil">👤</button><button class="ib" data-go="#/config" aria-label="Configurações">⚙️</button></div>
-    <div class="quick"><button data-go="#/pets">🐾 Pets</button><button data-go="#/agenda">📅 Agenda</button><button data-go="#/cotacao">🛒 Cotação</button><button class="qe" data-go="#/emergencia">🚨 Emergência</button></div>`;
+    <button class="ib bell" data-act="bell" aria-label="O que falta hoje">🔔${nb ? `<em>${nb}</em>` : ''}</button><button class="ib" data-go="#/agenda" aria-label="Agenda">📅</button><button class="ib" data-go="#/pets" aria-label="Meus pets">🐾</button><button class="ib" data-go="#/perfil" aria-label="Perfil">👤</button><button class="ib" data-go="#/config" aria-label="Configurações">⚙️</button></div>`;
   if (!S.cats.length) return (app.innerHTML = page('inicio', head + emptyCats()));
   const cat = selCat(), day = todayISO(), t = tasksFor(cat, medsOf(cat.id), day), ws = weightsOf(cat.id), lw = ws[ws.length - 1];
   const logs = new Map(logsOf(cat.id).filter((l) => l.log_date === day).map((l) => [lk(l.kind, l.medication_id, l.slot), l]));
@@ -590,7 +589,8 @@ function viewInicio() {
       <div class="three" style="grid-template-columns:repeat(4,1fr);text-align:center"><div><span class="sub">🍽️ Comeu</span><div style="font-size:20px;font-weight:800">${ds.f.avg != null ? ds.f.avg + '%' : '-'}</div></div><div><span class="sub">🚽 Xixi</span><div style="font-size:20px;font-weight:800">${ds.xixi.length}</div></div><div><span class="sub">💩 Cocô</span><div style="font-size:20px;font-weight:800">${ds.coco.length}</div></div><div><span class="sub">🤮 Vômito</span><div style="font-size:20px;font-weight:800;${ds.vomito.length ? 'color:var(--bad)' : ''}">${ds.vomito.length}</div></div></div>
       <div class="sub" style="margin-top:6px">Quanto comeu em cada refeição, xixi, cocô, vômito, sono, atividade e humor.</div></div>
     ${section('Evolução do peso', weightChartBig(ws))}
-    ${section('Próximos cuidados', cuid.length ? cuid.map((x) => `<div class="row"><span style="font-size:24px">${x.icon}</span><div class="g"><b>${esc(x.title)}</b><span class="sub">${esc(x.sub)}</span></div>${x.badge}</div>`).join('') : '<div class="empty">Nada pendente. 🎉</div>')}`);
+    ${section('Próximos cuidados', cuid.length ? cuid.map((x) => `<div class="row"><span style="font-size:24px">${x.icon}</span><div class="g"><b>${esc(x.title)}</b><span class="sub">${esc(x.sub)}</span></div>${x.badge}</div>`).join('') : '<div class="empty">Nada pendente. 🎉</div>')}
+    <button class="embtn" data-go="#/emergencia"><span>🚨</span><div><b>Emergência</b><small>Dados do gato, veterinária e contatos para mostrar na hora</small></div><i>›</i></button>`);
 }
 
 /* ---------- pets ---------- */
@@ -633,11 +633,16 @@ function viewAgenda() {
   const grp = (x) => (x.days < 0 ? 'Atrasados' : x.days === 0 ? 'Hoje' : x.days === 1 ? 'Amanhã' : x.days <= 7 ? 'Próximos 7 dias' : 'Mais pra frente');
   const groups = {}; all.forEach((x) => (groups[grp(x)] ||= []).push(x));
   const ic = { vacina: '💉', parasita: '🪲', consulta: '🩺', higiene: '🛁', evento: '📅', med: '💊' };
-  const week = [...Array(7)].map((_, i) => { const d = iso(new Date(Date.now() + i * 86400000)); const n = all.filter((x) => x.date === d).length; return `<div class="wd ${i === 0 ? 'td' : ''}"><span>${parse(d).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${parse(d).getDate()}</b><i class="${n ? 'p' : ''}"></i></div>`; }).join('');
+  const off = S.agOff || 0, today = todayISO();
+  const week = [...Array(7)].map((_, i) => { const d = iso(new Date(Date.now() + (off * 7 + i) * 86400000)); const n = all.filter((x) => x.date === d).length; return `<div class="wd ${d === today ? 'td' : ''} ${d === S.agDay ? 'on' : ''}" data-act="agDay" data-d="${d}"><span>${parse(d).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${parse(d).getDate()}</b><i class="${n ? 'p' : ''}"></i></div>`; }).join('');
+  const row = (u) => `<div class="row cl" data-act="editRec" data-type="${u.type || ''}" data-rid="${u.rid || ''}" data-med="${u.med || ''}" data-id="${u.cat.id}">
+      <span style="font-size:22px">${ic[u.type] || '📅'}</span><div class="g"><b>${esc(u.title)}</b><span class="sub">${esc(u.cat.name)} · ${esc(u.kind)} · ${fd(u.date)}${u.hora ? ' às ' + esc(u.hora) : ''}</span></div>${dueBadge(u.date, 'agendado')}</div>`;
+  const dayItems = S.agDay ? all.filter((x) => x.date === S.agDay) : [];
+  const dayBox = S.agDay ? section(`📌 ${parse(S.agDay).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })}`, dayItems.length ? dayItems.map(row).join('') : `<div class="empty">Nada marcado nesse dia.</div>`, `<button class="sb" data-act="agDay" data-d="">Ver tudo</button>`) : '';
   app.innerHTML = page('', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1 style="flex:1">Agenda</h1>${S.cats.length ? '<button class="sb" data-act="newRec" data-type="evento">＋ Compromisso</button>' : ''}</div>
-    <div class="week">${week}</div>
-    ${Object.keys(groups).length ? ['Atrasados', 'Hoje', 'Amanhã', 'Próximos 7 dias', 'Mais pra frente'].filter((g) => groups[g]).map((g) => section(g, groups[g].map((u) => `<div class="row cl" data-act="editRec" data-type="${u.type || ''}" data-rid="${u.rid || ''}" data-med="${u.med || ''}" data-id="${u.cat.id}">
-      <span style="font-size:22px">${ic[u.type] || '📅'}</span><div class="g"><b>${esc(u.title)}</b><span class="sub">${esc(u.cat.name)} · ${esc(u.kind)} · ${fd(u.date)}${u.hora ? ' às ' + esc(u.hora) : ''}</span></div>${dueBadge(u.date, 'agendado')}</div>`).join(''))).join('')
+    <div class="wkn"><button class="ib" data-act="agWeek" data-n="-1" aria-label="Semana anterior">‹</button><div class="week">${week}</div><button class="ib" data-act="agWeek" data-n="1" aria-label="Próxima semana">›</button></div>
+    <div class="sub" style="margin:-4px 2px 12px;text-align:center">Toque em um dia para ver o que tem marcado. A bolinha indica compromisso.</div>
+    ${S.agDay ? dayBox : Object.keys(groups).length ? ['Atrasados', 'Hoje', 'Amanhã', 'Próximos 7 dias', 'Mais pra frente'].filter((g) => groups[g]).map((g) => section(g, groups[g].map(row).join(''))).join('')
       : section('Nada agendado', '<div class="empty">Consultas, reforços de vacina, antiparasitários, retornos e fim de tratamento aparecem aqui sozinhos. Use “＋ Compromisso” para marcar uma consulta ou check-up.</div>')}
     <div class="sub" style="margin:4px">As tarefas do dia (ração, água, areia, remédio) ficam no 🔔 do Início.</div>`);
 }
@@ -763,23 +768,32 @@ function viewEmergencia() {
 
 /* ---------- cotação de ração ---------- */
 const ppk = (q) => (q.preco > 0 && q.peso_kg > 0 ? q.preco / q.peso_kg : null);
+const QCAT = [['racao', '🍽️', 'Ração', 'Golden'], ['areia', '🪣', 'Areia', 'Pipicat'], ['petisco', '🍬', 'Petisco/sachê', 'Whiskas'], ['outro', '📦', 'Outros', 'Produto']];
 function viewCotacao() {
-  const qs = S.quotes, valid = qs.filter(ppk), best = valid.length ? valid.reduce((a, b) => (ppk(a) <= ppk(b) ? a : b)) : null;
+  const cat = S.qCat || 'racao', [, cic, clab, ph] = QCAT.find((x) => x[0] === cat);
+  const qd = (q) => q.data || q.created_at?.slice(0, 10) || todayISO(), recent = iso(new Date(Date.now() - 45 * 86400000));
+  const qs = S.quotes.filter((q) => (q.categoria || 'racao') === cat).sort((a, b) => qd(a).localeCompare(qd(b)));
+  const valid = qs.filter((q) => ppk(q) && qd(q) >= recent), best = valid.length ? valid.reduce((a, b) => (ppk(a) <= ppk(b) ? a : b)) : null;
   const row = (q) => `<tr class="${best && q && q.id === best.id ? 'best' : ''}" data-qid="${q?.id || ''}">
-    <td><input data-f="loja" value="${esc(q?.loja)}" placeholder="Cobasi"></td><td><input data-f="marca" value="${esc(q?.marca)}" placeholder="Golden"></td>
+    <td><input data-f="data" type="date" value="${q ? esc(qd(q)) : todayISO()}"></td><td><input data-f="loja" value="${esc(q?.loja)}" placeholder="Cobasi"></td><td><input data-f="marca" value="${esc(q?.marca)}" placeholder="${ph}"></td>
     <td><input data-f="peso_kg" inputmode="decimal" value="${q?.peso_kg != null ? br(q.peso_kg) : ''}" placeholder="10,1"></td><td><input data-f="preco" inputmode="decimal" value="${q?.preco != null ? br(q.preco) : ''}" placeholder="150"></td>
     <td class="pk">${q && ppk(q) ? 'R$ ' + br(ppk(q).toFixed(2)) + (best && q.id === best.id ? ' 🏆' : '') : ''}</td><td>${q ? `<button data-act="delQ" data-qid="${q.id}">✕</button>` : ''}</td></tr>`;
-  app.innerHTML = page('cotacao', `<div class="bar"><h1>🛒 Cotação de ração</h1></div><div class="sub" style="margin:-6px 2px 12px">Anote os preços que encontrar e veja qual compensa mais por quilo.</div>
-    ${best ? `<div class="card" style="border:2px solid var(--ok)"><div class="sub">🏆 Mais em conta por quilo</div><div style="font-size:22px;font-weight:800">${esc(best.marca || '')} na ${esc(best.loja || '')}</div><div>R$ ${br(ppk(best).toFixed(2))}/kg · ${br(best.peso_kg)} kg por R$ ${br((+best.preco).toFixed(2))}</div>
+  const byBrand = {}; qs.filter(ppk).forEach((q) => (byBrand[(q.marca || 'Sem marca').trim()] ||= []).push(q));
+  const hist = Object.entries(byBrand).map(([m, l]) => `<div class="hb"><b>${esc(m)}</b>${l.map((q, i) => { const pr = i ? ppk(l[i - 1]) : null, d = pr ? ppk(q) - pr : 0; return `<div class="hl"><span>${fd(qd(q))}</span><span>${esc(q.loja || '-')} · ${br(q.peso_kg)} kg</span><span>R$ ${br(ppk(q).toFixed(2))}/kg ${pr ? (Math.abs(d) < 0.005 ? '<i class="sub">=</i>' : d > 0 ? '<i style="color:var(--bad)">▲</i>' : '<i style="color:var(--ok)">▼</i>') : ''}</span></div>`; }).join('')}</div>`).join('');
+  app.innerHTML = page('cotacao', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1>🛒 Cotação</h1></div>
+    <div class="chips" style="margin-bottom:12px">${QCAT.map(([k, i, l]) => `<button class="chip ${k === cat ? 'on' : ''}" data-act="qCat" data-k="${k}">${i} ${l}</button>`).join('')}</div>
+    ${best ? `<div class="card" style="border:2px solid var(--ok)"><div class="sub">🏆 ${clab}: mais em conta por quilo (últimos 45 dias)</div><div style="font-size:22px;font-weight:800">${esc(best.marca || '')}${best.loja ? ' na ' + esc(best.loja) : ''}</div><div>R$ ${br(ppk(best).toFixed(2))}/kg · ${br(best.peso_kg)} kg por R$ ${br((+best.preco).toFixed(2))} · ${fd(qd(best))}</div>
       ${valid.length > 1 ? (() => { const worst = valid.reduce((a, b) => (ppk(a) >= ppk(b) ? a : b)); const dif = (ppk(worst) - ppk(best)) * best.peso_kg; return dif > 0.009 ? `<div class="sub" style="margin-top:4px">Economia de R$ ${br(dif.toFixed(2))} em ${br(best.peso_kg)} kg comparado com a opção mais cara.</div>` : ''; })() : ''}</div>` : ''}
-    <div class="card" style="overflow-x:auto"><table class="qt" id="qt"><tr><th>Loja</th><th>Marca</th><th>Peso (kg)</th><th>Preço (R$)</th><th>R$/kg</th><th></th></tr>${qs.map(row).join('')}${row(null)}</table>
-      <div class="sub" style="margin-top:8px">Preencha a linha em branco: ela salva sozinha e abre outra embaixo.</div></div>`);
+    <div class="card" style="overflow-x:auto"><div style="font-weight:800;margin-bottom:8px">${cic} Preços de ${clab.toLowerCase()}</div><table class="qt" id="qt"><tr><th>Data</th><th>Loja</th><th>Marca</th><th>Peso (kg)</th><th>Preço (R$)</th><th>R$/kg</th><th></th></tr>${qs.map(row).join('')}${row(null)}</table>
+      <div class="sub" style="margin-top:8px">Preencha a linha em branco: ela salva sozinha e abre outra embaixo. Para sachê ou petisco, coloque o peso em kg (85 g = 0,085).</div></div>
+    ${hist ? section('📈 Histórico de preços por marca', hist + '<div class="sub" style="margin-top:6px">▲ subiu · ▼ baixou em relação à cotação anterior da mesma marca.</div>') : ''}`);
   document.getElementById('qt').addEventListener('change', async (e) => {
     const tr = e.target.closest('tr'); if (!tr) return;
-    const vals = {}; tr.querySelectorAll('input').forEach((i) => { vals[i.dataset.f] = i.dataset.f === 'loja' || i.dataset.f === 'marca' ? i.value.trim() || null : num(i.value); });
+    const vals = {}; tr.querySelectorAll('input').forEach((i) => { const f = i.dataset.f; vals[f] = f === 'loja' || f === 'marca' ? i.value.trim() || null : f === 'data' ? i.value || todayISO() : num(i.value); });
     try {
       if (tr.dataset.qid) { const { data, error } = await sb.from('price_quotes').update(vals).eq('id', tr.dataset.qid).select().single(); if (error) throw error; S.quotes[S.quotes.findIndex((q) => q.id === data.id)] = data; }
-      else if (Object.values(vals).some((v) => v !== null)) { const { data, error } = await sb.from('price_quotes').insert(vals).select().single(); if (error) throw error; S.quotes.push(data); }
+      else if (['loja', 'marca', 'peso_kg', 'preco'].some((k) => vals[k] !== null)) { const { data, error } = await sb.from('price_quotes').insert({ ...vals, categoria: cat }).select().single(); if (error) throw error; S.quotes.push(data); }
+      else return;
       const focusF = document.activeElement?.dataset?.f; viewCotacao();
       if (!tr.dataset.qid && focusF) document.querySelector(`#qt tr:nth-last-child(2) input[data-f="${focusF}"]`)?.focus();
     } catch (err) { fail(err); }
@@ -809,6 +823,9 @@ function aiPrompt(cat, q) {
 const catFrom = (el) => catById(el.dataset.id || el.dataset.cat) || selCat();
 const ACT = {
   bell: () => openBell(),
+  agDay: (el) => { S.agDay = el.dataset.d === S.agDay ? '' : el.dataset.d; viewAgenda(); },
+  agWeek: (el) => { S.agOff = (S.agOff || 0) + +el.dataset.n; S.agDay = ''; viewAgenda(); },
+  qCat: (el) => { S.qCat = el.dataset.k; viewCotacao(); },
   pview: (el) => viewPhoto(photoNow(el.dataset.path)),
   sel: (el) => { setSel(el.dataset.id); location.hash === '#/' + el.dataset.r ? render() : (location.hash = '#/' + el.dataset.r); },
   exitEmg: () => { document.body.classList.remove('epage'); location.hash = '#/inicio'; },
