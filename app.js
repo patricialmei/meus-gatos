@@ -342,7 +342,7 @@ async function loadAll() {
   ]);
   for (const x of [c, m, l, r, w, q]) if (x.error) throw x.error;
   Object.assign(S, { cats: c.data, meds: m.data, logs: l.data, records: r.data, weights: w.data, quotes: q.data, from });
-  S.records.forEach((x) => { if (x.type === 'monitor' && x.data) for (const k of ['xixi', 'coco', 'vomito']) if (!Array.isArray(x.data[k])) delete x.data[k]; });
+  S.records.forEach((x) => { if (x.type === 'monitor' && x.data) for (const k of ['xixi', 'coco', 'vomito', 'comport']) if (!Array.isArray(x.data[k])) delete x.data[k]; });
   if (st.data) { S.settings = st.data; if (st.data.theme && Object.keys(st.data.theme).length) applyTheme(st.data.theme); }
   let sel = null; try { sel = localStorage.getItem('gatos_sel'); } catch {}
   S.sel = S.cats.find((x) => x.id === sel)?.id || S.cats[0]?.id || null;
@@ -368,16 +368,25 @@ const PCT = [[100, 'Comeu tudo'], [75, '75%'], [50, 'Metade'], [25, '25%'], [0, 
 const EV = {
   xixi: { label: '🚽 Xixi', types: [['Normal', 'ok'], ['Pouquinho', 'warn'], ['Muito volume', 'warn'], ['Fora da caixa', 'warn'], ['Com sangue / rosado', 'bad'], ['Esforço sem sair nada', 'bad']] },
   coco: { label: '💩 Cocô', types: [['Firme (normal)', 'ok'], ['Durinho / ressecado', 'warn'], ['Pastoso', 'warn'], ['Gosmento / com muco', 'warn'], ['Diarreia (líquido)', 'bad'], ['Com sangue', 'bad'], ['Preto / muito escuro', 'bad']] },
+  comport: { label: '🧠 Comportamento (humor)', types: [['Tranquilo / normal', 'ok'], ['Carente', 'warn'], ['Isolado / escondido', 'warn'], ['Ansioso', 'warn'], ['Miando muito', 'warn'], ['Irritado / agressivo', 'bad']] },
   vomito: { label: '🤮 Vômito', types: [['Bola de pelo', 'warn'], ['Ração inteira, logo após comer', 'warn'], ['Amarelo / espumoso (bile)', 'warn'], ['Espuma branca', 'warn'], ['Transparente / líquido', 'warn'], ['Verde (capim ou planta)', 'warn'], ['Com vermes', 'bad'], ['Com objeto (fio, plástico)', 'bad'], ['Vermelho / com sangue', 'bad'], ['Marrom escuro (borra de café)', 'bad']] },
 };
-const evLevel = (k, t) => EV[k].types.find((x) => x[0] === t)?.[1] || 'warn';
+const evLevel = (k, t) => { const lv = String(t).split(' + ').map((p) => EV[k].types.find((x) => x[0] === p)?.[1] || 'warn'); return lv.includes('bad') ? 'bad' : lv.includes('warn') ? 'warn' : 'ok'; };
+const EVK = ['xixi', 'coco', 'vomito', 'comport'];
+const XIXI_VOL = ['Normal', 'Pouquinho', 'Muito volume'];
+const evConflict = (k, a, b) => {
+  if (k !== 'xixi') return a !== b;
+  if (a === b) return false;
+  if (a === 'Esforço sem sair nada' || b === 'Esforço sem sair nada') return true;
+  if (XIXI_VOL.includes(a) && XIXI_VOL.includes(b)) return true;
+  return [a, b].includes('Normal') && [a, b].includes('Com sangue / rosado');
+};
 const MON = [
   ['sono', '😴 Sono', ['Normal', 'Dormiu mais', 'Dormiu menos', 'Agitado à noite']],
   ['atividade', '🎾 Atividade / brincou', ['Brincou bastante', 'Brincou um pouco', 'Não brincou', 'Muito parado']],
-  ['comport', '🧠 Comportamento (humor)', ['Normal', 'Carente', 'Isolado / escondido', 'Ansioso', 'Irritado / agressivo', 'Miando muito']],
   ['areia', '🪣 Caixa de areia', ['Limpa', 'Suja']],
 ];
-const BAD = new Set(['Irritado / agressivo', 'Muito parado']);
+const BAD = new Set(['Muito parado']);
 const monLevel = (v, opts) => (!v ? '' : v === opts[0] ? 'ok' : BAD.has(v) ? 'bad' : 'warn');
 const monOf = (catId, day) => S.records.find((r) => r.cat_id === catId && r.type === 'monitor' && r.date === day);
 const isFree = (cat) => (cat.extra || {}).meal_mode === 'livre';
@@ -407,7 +416,7 @@ function appetiteText(cat, t, y) {
 }
 function daySummary(cat, day) {
   const d = monOf(cat.id, day)?.data || {}, f = foodDay(cat, day);
-  return { f, xixi: d.xixi || [], coco: d.coco || [], vomito: d.vomito || [], d };
+  return { f, xixi: d.xixi || [], coco: d.coco || [], vomito: d.vomito || [], comport: d.comport || [], d };
 }
 function monitorForm(cat, day = todayISO()) {
   const rec = monOf(cat.id, day), d = JSON.parse(JSON.stringify(rec?.data || {}));
@@ -416,7 +425,8 @@ function monitorForm(cat, day = todayISO()) {
   const given = new Set([...given0, ...Object.keys(d.meals).filter((h) => d.meals[h] != null)]);
   const yest = foodDay(cat, prevDay(day));
   const html = `<div class="msec"><b>🍽️ Alimentação${free ? ' (à vontade)' : ''}</b><div id="mfood"></div><div class="ana" id="mana"></div></div>
-    ${Object.entries(EV).map(([k, e]) => `<div class="msec"><b>${e.label} <span class="cnt" data-c="${k}"></span></b><div class="sub">Toque no tipo para registrar mais um.</div><div class="opt sm" data-ev="${k}">${e.types.map(([t, lv]) => `<button type="button" data-t="${esc(t)}" class="lv-${lv}">${esc(t)}</button>`).join('')}</div><div class="evl" data-l="${k}"></div></div>`).join('')}
+    ${EVK.map((k) => { const e = EV[k]; return `<div class="msec"><b>${e.label} <span class="cnt" data-c="${k}"></span></b><div class="evadd" data-ev="${k}"><div class="sub">1. Horário · 2. ${k === 'xixi' ? 'Como foi (pode combinar)' : 'Tipo'} · 3. Adicionar</div><input type="time" class="evh" aria-label="Horário">
+      <div class="opt sm">${e.types.map(([t, lv]) => `<button type="button" data-t="${esc(t)}" class="lv-${lv}">${esc(t)}</button>`).join('')}</div><div class="err" hidden></div><button type="button" class="sb evok">＋ Adicionar</button></div><div class="evl" data-l="${k}"></div></div>`; }).join('')}
     ${MON.map(([k, l, o]) => `<div class="msec"><b>${l}</b><div class="opt sm" data-k="${k}">${o.map((x) => `<button type="button" class="${d[k] === x ? 'on' : ''}">${esc(x)}</button>`).join('')}</div></div>`).join('')}
     ${FT('Observações do dia', 'notes', rec?.notes)}`;
   formModal(`Registro ${cat.sex === 'M' ? 'do' : 'da'} ${cat.name} · ${day === todayISO() ? 'hoje' : fd(day)}`, html, {
@@ -442,9 +452,22 @@ function monitorForm(cat, day = todayISO()) {
         s.querySelector(`[data-c="${k}"]`).textContent = d[k].length ? `(${d[k].length})` : '';
         s.querySelector(`[data-l="${k}"]`).innerHTML = d[k].map((x, i) => `<span class="evc lv-${evLevel(k, x.t)}">${esc(x.h)} · ${esc(x.t)} <button type="button" data-i="${i}">✕</button></span>`).join('');
       };
-      Object.keys(EV).forEach((k) => {
+      EVK.forEach((k) => {
         drawEv(k);
-        s.querySelector(`[data-ev="${k}"]`).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; d[k].push({ h: nowHM(), t: b.dataset.t }); drawEv(k); });
+        const box = s.querySelector(`[data-ev="${k}"]`), err = box.querySelector('.err');
+        box.querySelector('.opt').addEventListener('click', (e) => {
+          const b = e.target.closest('button'); if (!b) return;
+          if (b.classList.contains('on')) { b.classList.remove('on'); return; }
+          box.querySelectorAll('.opt button.on').forEach((x) => { if (evConflict(k, x.dataset.t, b.dataset.t)) x.classList.remove('on'); });
+          b.classList.add('on'); err.hidden = true;
+        });
+        box.querySelector('.evok').addEventListener('click', () => {
+          const h = box.querySelector('.evh').value, sel = [...box.querySelectorAll('.opt button.on')].map((x) => x.dataset.t);
+          if (!h) { err.textContent = 'Escolha o horário.'; err.hidden = false; return; }
+          if (!sel.length) { err.textContent = 'Escolha o tipo.'; err.hidden = false; return; }
+          d[k].push({ h, t: sel.join(' + ') }); d[k].sort((a, b) => a.h.localeCompare(b.h));
+          box.querySelector('.evh').value = ''; box.querySelectorAll('.opt button.on').forEach((x) => x.classList.remove('on')); err.hidden = true; drawEv(k);
+        });
         s.querySelector(`[data-l="${k}"]`).addEventListener('click', (e) => { const i = e.target.dataset.i; if (i === undefined) return; d[k].splice(+i, 1); drawEv(k); });
       });
       s.querySelectorAll('.opt[data-k]').forEach((g) => g.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const on = b.classList.contains('on'); g.querySelectorAll('button').forEach((x) => x.classList.remove('on')); if (!on) b.classList.add('on'); d[g.dataset.k] = on ? null : b.textContent; }));
@@ -605,12 +628,12 @@ const SAUDE = {
     const days = [...Array(14)].map((_, i) => iso(new Date(Date.now() - (13 - i) * 86400000)));
     const cell = (lv, txt = '') => `<td><span class="dot ${lv}">${txt}</span></td>`;
     const evRow = (k) => `<tr><td>${EV[k].label}</td>${days.map((d) => { const m = monOf(cat.id, d), a = m?.data?.[k] || []; return m ? cell(k === 'vomito' && !a.length ? 'ok' : lvMax(a.map((x) => evLevel(k, x.t))), a.length || '') : cell(''); }).join('')}</tr>`;
-    const rows = `<tr><td>🍽️ Comeu</td>${days.map((d) => cell(pctLevel(foodDay(cat, d).avg))).join('')}</tr>` + ['xixi', 'coco', 'vomito'].map(evRow).join('') +
+    const rows = `<tr><td>🍽️ Comeu</td>${days.map((d) => cell(pctLevel(foodDay(cat, d).avg))).join('')}</tr>` + EVK.map(evRow).join('') +
       MON.map(([k, l, o]) => `<tr><td>${l.replace(/ \(.*\)/, '')}</td>${days.map((d) => cell(monLevel(monOf(cat.id, d)?.data?.[k], o))).join('')}</tr>`).join('');
     const t = todayISO(), ds = daySummary(cat, t), alerts = [];
     days.slice(-3).forEach((d) => {
       const m = monOf(cat.id, d); if (!m) return;
-      ['xixi', 'coco', 'vomito'].forEach((k) => (m.data?.[k] || []).filter((x) => evLevel(k, x.t) !== 'ok').forEach((x) => alerts.push([evLevel(k, x.t), `${fdShort(d)} ${x.h}: ${EV[k].label.replace(/^\S+\s/, '')} ${x.t.toLowerCase()}`])));
+      EVK.forEach((k) => (m.data?.[k] || []).filter((x) => evLevel(k, x.t) !== 'ok').forEach((x) => alerts.push([evLevel(k, x.t), `${fdShort(d)} ${x.h}: ${EV[k].label.replace(/^\S+\s/, '')} ${x.t.toLowerCase()}`])));
       MON.forEach(([k, l, o]) => { const lv = monLevel(m.data?.[k], o); if (lv === 'bad' || lv === 'warn') alerts.push([lv, `${fdShort(d)}: ${l.replace(/^\S+\s/, '').replace(/ \(.*\)/, '')} ${m.data[k].toLowerCase()}`]); });
       const f = foodDay(cat, d); if (f.avg != null && f.avg < 75) alerts.push([f.avg < 50 ? 'bad' : 'warn', `${fdShort(d)}: comeu só ${f.avg}% do oferecido`]);
     });
@@ -664,7 +687,7 @@ const SAUDE = {
     S.records.filter((r) => r.cat_id === cat.id && r.date && r.type !== 'monitor').forEach((r) => items.push({ d: r.date, t: `${ic[r.type] || '•'} ${r.title || SPEC[r.type]?.label || r.type}`, s: SPEC[r.type]?.label || '', rid: r.id }));
     weightsOf(cat.id).forEach((w) => items.push({ d: w.measured_on, t: `⚖️ Pesagem: ${br(w.kg)} kg`, s: 'peso' }));
     medsOf(cat.id).forEach((m) => m.start_date && items.push({ d: m.start_date, t: `💊 Início: ${m.name}`, s: m.dose || 'remédio' }));
-    S.records.filter((r) => r.cat_id === cat.id && r.type === 'monitor').forEach((r) => { const bad = [...MON.filter(([k, , o]) => monLevel(r.data?.[k], o) === 'bad').map(([k]) => r.data[k]), ...['xixi', 'coco', 'vomito'].flatMap((k) => (r.data?.[k] || []).filter((x) => evLevel(k, x.t) === 'bad').map((x) => `${EV[k].label.replace(/^\S+\s/, '')}: ${x.t.toLowerCase()}`))]; if (bad.length) items.push({ d: r.date, t: `⚠️ ${bad.join(', ')}`, s: 'registro do dia' }); });
+    S.records.filter((r) => r.cat_id === cat.id && r.type === 'monitor').forEach((r) => { const bad = [...MON.filter(([k, , o]) => monLevel(r.data?.[k], o) === 'bad').map(([k]) => r.data[k]), ...EVK.flatMap((k) => (r.data?.[k] || []).filter((x) => evLevel(k, x.t) === 'bad').map((x) => `${EV[k].label.replace(/^\S+\s/, '')}: ${x.t.toLowerCase()}`))]; if (bad.length) items.push({ d: r.date, t: `⚠️ ${bad.join(', ')}`, s: 'registro do dia' }); });
     if (cat.birth_date) items.push({ d: cat.birth_date, t: '🎂 Nascimento', s: '' });
     items.sort((a, b) => b.d.localeCompare(a.d));
     return section('🕒 Linha do tempo', items.length ? `<div class="tl">${items.map((x) => `<div class="tli" ${x.rid ? `data-act="editRec" data-rid="${x.rid}" style="cursor:pointer"` : ''}><div class="m">${fd(x.d)}${x.s ? ' · ' + esc(x.s) : ''}</div><b>${esc(x.t)}</b></div>`).join('')}</div>` : '<div class="empty">Conforme você registra vacinas, exames, consultas e pesagens, a trajetória aparece aqui.</div>');
@@ -737,7 +760,7 @@ function catSummary(cat) {
   const meds = medsOf(cat.id).filter((m) => m.active); if (meds.length) L.push(`Remédios em uso: ${meds.map((m) => `${m.name} ${m.dose || ''} ${sortT(m.times).join('/')}`.trim()).join('; ')}.`);
   const sint = recs(cat.id, 'diario').filter((r) => r.date >= since); if (sint.length) L.push(`Sintomas nos últimos 30 dias: ${sint.map((r) => `${fd(r.date)} ${r.title}${r.data?.int ? ' (' + r.data.int + ')' : ''}${r.notes ? ': ' + r.notes : ''}`).join('; ')}.`);
   const mons = [...Array(7)].map((_, i) => iso(new Date(Date.now() - i * 86400000))).map((d) => [d, monOf(cat.id, d)]).filter(([, m]) => m);
-  if (mons.length) L.push(`Registro diário (últimos 7 dias): ${mons.map(([d, m]) => { const f = foodDay(cat, d), x = m.data || {}; return `${fd(d)}: ${[f.avg != null ? `comeu ${f.avg}% do oferecido` : '', ...['xixi', 'coco', 'vomito'].map((k) => (x[k] || []).length ? `${EV[k].label.replace(/^\S+\s/, '').toLowerCase()} ${x[k].length}x (${x[k].map((e) => e.t.toLowerCase()).join(', ')})` : ''), ...MON.filter(([k]) => x[k]).map(([k, l]) => `${l.replace(/^\S+\s/, '').replace(/ \(.*\)/, '').toLowerCase()} ${x[k].toLowerCase()}`)].filter(Boolean).join(', ')}${m.notes ? '. Obs: ' + m.notes : ''}`; }).join(' | ')}.`);
+  if (mons.length) L.push(`Registro diário (últimos 7 dias): ${mons.map(([d, m]) => { const f = foodDay(cat, d), x = m.data || {}; return `${fd(d)}: ${[f.avg != null ? `comeu ${f.avg}% do oferecido` : '', ...EVK.map((k) => (x[k] || []).length ? `${EV[k].label.replace(/^\S+\s/, '').toLowerCase()} ${x[k].length}x (${x[k].map((e) => e.t.toLowerCase()).join(', ')})` : ''), ...MON.filter(([k]) => x[k]).map(([k, l]) => `${l.replace(/^\S+\s/, '').replace(/ \(.*\)/, '').toLowerCase()} ${x[k].toLowerCase()}`)].filter(Boolean).join(', ')}${m.notes ? '. Obs: ' + m.notes : ''}`; }).join(' | ')}.`);
   const ex = recs(cat.id, 'exame').slice(0, 3); if (ex.length) L.push(`Exames recentes: ${ex.map((r) => `${fd(r.date)} ${r.title || ''}: ${(r.data?.ind || []).map((i) => `${i.nome} ${br(i.valor)}${i.unid ? ' ' + i.unid : ''}${i.min != null || i.max != null ? ` (ref ${i.min ?? ''}-${i.max ?? ''})` : ''}`).join(', ')}`).join(' | ')}.`);
   const vac = recs(cat.id, 'vacina').slice(0, 3); if (vac.length) L.push(`Vacinas: ${vac.map((r) => `${r.title} em ${fd(r.date)}`).join('; ')}.`);
   return L.join('\n');

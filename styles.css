@@ -175,3 +175,6 @@ label.f textarea{min-height:72px;resize:vertical}
 .meals{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .mpill{font-size:12px;font-weight:800;border-radius:10px;padding:2px 7px;background:var(--line);color:var(--mut)}
 .mpill.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.mpill.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}.mpill.bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}.mpill.p{background:color-mix(in srgb,var(--p) 14%,transparent);color:var(--p)}
+.evadd{border:1.5px dashed var(--line);border-radius:14px;padding:8px 10px;margin:4px 0 8px}
+.evadd .evh{padding:9px 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:15px;margin:6px 0 2px}
+.evadd .err{margin:2px 0 6px}
