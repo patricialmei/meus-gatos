@@ -1,6 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-const sb = createClient('https://kervlhdyzpdcvasoetie.supabase.co', 'sb_publishable_zJ95W98-XfOuUvbG4PMtXw_1Cd3BANe');
+const URL0 = new URLSearchParams(location.search), HASH0 = new URLSearchParams(location.hash.slice(1));
+const sb = createClient('https://kervlhdyzpdcvasoetie.supabase.co', 'sb_publishable_zJ95W98-XfOuUvbG4PMtXw_1Cd3BANe', { auth: { flowType: 'implicit' } });
 const app = document.getElementById('app');
 const modalRoot = document.getElementById('modal-root');
 let user = null, recovering = false;
@@ -163,8 +164,10 @@ function renderLogin(msg = '', ok = false) {
   document.getElementById('forgot').onclick = async () => {
     const email = document.querySelector('#lf [name=email]').value.trim();
     if (!email) return renderLogin('Digite seu e-mail e toque de novo em "Esqueci minha senha".');
+    const b = document.getElementById('forgot'); b.disabled = true; b.textContent = 'Enviando…';
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '?recuperar=1' });
-    renderLogin(error ? error.message : 'Pronto! Enviamos um link para criar uma senha nova. Veja também o spam.', !error);
+    if (error) return renderLogin(/rate|seconds|security/i.test(error.message) ? 'Espere um minuto antes de pedir outro e-mail.' : error.message);
+    renderLogin('Pronto! Enviamos um e-mail. Abra o link do e-mail MAIS RECENTE (os anteriores deixam de valer). Veja também o spam.', true);
   };
   document.getElementById('lf').onsubmit = async (e) => {
     e.preventDefault(); const f = new FormData(e.target);
@@ -1045,10 +1048,11 @@ sb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') { recovering = true; return renderNewPassword(); }
   if (user?.id !== was) { if (!user) S.cats = null; render(); }
 });
-const fromRecovery = new URLSearchParams(location.search).has('recuperar');
+const fromRecovery = URL0.has('recuperar') || HASH0.get('type') === 'recovery';
+const linkErr = URL0.get('error_code') || HASH0.get('error_code') || URL0.get('error_description') || HASH0.get('error_description');
 const { data: { session } } = await sb.auth.getSession();
 user = session?.user || null;
-if (fromRecovery) { history.replaceState(null, '', location.pathname); if (user) recovering = true; }
-render();
+if (fromRecovery || linkErr) { history.replaceState(null, '', location.pathname); if (user && !linkErr) recovering = true; }
+if (linkErr && !user) renderLogin(/expired|invalid|access_denied/i.test(linkErr) ? 'Esse link já venceu ou já foi usado. Peça outro em "Esqueci minha senha" e abra o link do e-mail mais recente.' : 'O link não funcionou: ' + linkErr); else render();
 document.addEventListener('visibilitychange', async () => { if (document.hidden || !user || modalRoot.innerHTML || !S.cats) return; try { await loadAll(); render(); } catch {} });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
