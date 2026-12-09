@@ -116,6 +116,7 @@ function modal(title, html, mount) {
   mount?.(o.querySelector('.sheet'));
 }
 const closeModal = () => (modalRoot.innerHTML = '');
+function viewPhoto(u) { if (!u) return; const d = document.createElement('div'); d.className = 'pv'; d.innerHTML = `<img src="${esc(u)}" alt=""><span>Toque para fechar</span>`; d.onclick = () => d.remove(); document.body.appendChild(d); }
 function timesField(label, initial) {
   return `<div class="tf" data-times='${esc(JSON.stringify(sortT(initial)))}'><div style="font-size:13px;color:var(--mut);font-weight:700">${label}</div><div class="tms"></div>
     <div class="tadd"><input type="time"><button type="button" class="sb tadd-b">Adicionar</button></div></div>`;
@@ -194,6 +195,7 @@ function tasksFor(cat, meds, day) {
   else if (meals.length) meals.forEach((h) => t.push({ kind: 'racao', slot: h, med: null, title: `Ração das ${h}`, det: [cat.food_name, per ? `${br(per)} g` : ''].filter(Boolean).join(' · ') }));
   else t.push({ kind: 'racao', slot: 'dia', med: null, title: 'Ração do dia', det: [cat.food_name, cat.food_grams_per_day ? `${br(cat.food_grams_per_day)} g` : ''].filter(Boolean).join(' · ') });
   t.push({ kind: 'agua', slot: 'dia', med: null, title: 'Água fresca', det: 'Trocar e completar o pote' });
+  t.push({ kind: 'areia', slot: 'dia', med: null, title: 'Limpar a caixa de areia', det: 'Tirar xixi e cocô' });
   meds.filter((m) => m.active && (!m.start_date || m.start_date <= day) && (!m.end_date || m.end_date >= day)).forEach((m) => {
     const ts = sortT(m.times);
     (ts.length ? ts : ['dia']).forEach((h) => t.push({ kind: 'remedio', slot: h, med: m.id, title: `${m.name}${h !== 'dia' ? ` às ${h}` : ''}`, det: m.dose || '' }));
@@ -346,7 +348,8 @@ async function loadAll() {
   if (st.data) { S.settings = st.data; if (st.data.theme && Object.keys(st.data.theme).length) applyTheme(st.data.theme); }
   let sel = null; try { sel = localStorage.getItem('gatos_sel'); } catch {}
   S.sel = S.cats.find((x) => x.id === sel)?.id || S.cats[0]?.id || null;
-  await Promise.all([...S.cats.map((x) => photoUrl(x.photo_path)), ...S.records.filter((x) => x.photo_path).map((x) => photoUrl(x.photo_path))]);
+  const evPh = S.records.filter((x) => x.type === 'monitor').flatMap((x) => ['xixi', 'coco'].flatMap((k) => (Array.isArray(x.data?.[k]) ? x.data[k] : []).map((e) => e.photo).filter(Boolean)));
+  await Promise.all([...S.cats.map((x) => photoUrl(x.photo_path)), ...S.records.filter((x) => x.photo_path).map((x) => photoUrl(x.photo_path)), ...evPh.map(photoUrl)]);
 }
 function monthRange(ym) { const [y, m] = ym.split('-').map(Number); return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))]; }
 async function ensureLogs(ym) {
@@ -375,6 +378,7 @@ const evLevel = (k, t) => { const lv = String(t).split(' + ').map((p) => EV[k].t
 const EVK = ['xixi', 'coco', 'vomito', 'comport'];
 const XIXI_VOL = ['Normal', 'Pouquinho', 'Muito volume'];
 const evConflict = (k, a, b) => {
+  if (k === 'coco') return false;
   if (k !== 'xixi') return a !== b;
   if (a === b) return false;
   if (a === 'Esforço sem sair nada' || b === 'Esforço sem sair nada') return true;
@@ -425,8 +429,8 @@ function monitorForm(cat, day = todayISO()) {
   const given = new Set([...given0, ...Object.keys(d.meals).filter((h) => d.meals[h] != null)]);
   const yest = foodDay(cat, prevDay(day));
   const html = `<div class="msec"><b>🍽️ Alimentação${free ? ' (à vontade)' : ''}</b><div id="mfood"></div><div class="ana" id="mana"></div></div>
-    ${EVK.map((k) => { const e = EV[k]; return `<div class="msec"><b>${e.label} <span class="cnt" data-c="${k}"></span></b><div class="evadd" data-ev="${k}"><div class="sub">1. Horário · 2. ${k === 'xixi' ? 'Como foi (pode combinar)' : 'Tipo'} · 3. Adicionar</div><input type="time" class="evh" aria-label="Horário">
-      <div class="opt sm">${e.types.map(([t, lv]) => `<button type="button" data-t="${esc(t)}" class="lv-${lv}">${esc(t)}</button>`).join('')}</div><div class="err" hidden></div><button type="button" class="sb evok">＋ Adicionar</button></div><div class="evl" data-l="${k}"></div></div>`; }).join('')}
+    ${EVK.map((k) => { const e = EV[k]; return `<div class="msec"><b>${e.label} <span class="cnt" data-c="${k}"></span></b><div class="evadd" data-ev="${k}"><div class="sub">1. Horário · 2. ${k === 'xixi' || k === 'coco' ? 'Como foi (pode combinar)' : 'Tipo'} · 3. Adicionar</div><input type="time" class="evh" aria-label="Horário">
+      <div class="opt sm">${e.types.map(([t, lv]) => `<button type="button" data-t="${esc(t)}" class="lv-${lv}">${esc(t)}</button>`).join('')}</div>${k === 'xixi' || k === 'coco' ? '<label class="sb evph">📷 Foto (opcional)<input type="file" accept="image/*" hidden></label> <span class="phn sub"></span>' : ''}<div class="err" hidden></div><button type="button" class="sb evok">＋ Adicionar</button></div><div class="evl" data-l="${k}"></div></div>`; }).join('')}
     ${MON.map(([k, l, o]) => `<div class="msec"><b>${l}</b><div class="opt sm" data-k="${k}">${o.map((x) => `<button type="button" class="${d[k] === x ? 'on' : ''}">${esc(x)}</button>`).join('')}</div></div>`).join('')}
     ${FT('Observações do dia', 'notes', rec?.notes)}`;
   formModal(`Registro ${cat.sex === 'M' ? 'do' : 'da'} ${cat.name} · ${day === todayISO() ? 'hoje' : fd(day)}`, html, {
@@ -450,7 +454,7 @@ function monitorForm(cat, day = todayISO()) {
       });
       const drawEv = (k) => {
         s.querySelector(`[data-c="${k}"]`).textContent = d[k].length ? `(${d[k].length})` : '';
-        s.querySelector(`[data-l="${k}"]`).innerHTML = d[k].map((x, i) => `<span class="evc lv-${evLevel(k, x.t)}">${esc(x.h)} · ${esc(x.t)} <button type="button" data-i="${i}">✕</button></span>`).join('');
+        s.querySelector(`[data-l="${k}"]`).innerHTML = d[k].map((x, i) => `<span class="evc lv-${evLevel(k, x.t)}">${x.photo && photoNow(x.photo) ? `<img class="evth" src="${esc(photoNow(x.photo))}" data-pv="${esc(x.photo)}" alt="">` : ''}${esc(x.h)} · ${esc(x.t)} <button type="button" data-i="${i}">✕</button></span>`).join('');
       };
       EVK.forEach((k) => {
         drawEv(k);
@@ -461,14 +465,18 @@ function monitorForm(cat, day = todayISO()) {
           box.querySelectorAll('.opt button.on').forEach((x) => { if (evConflict(k, x.dataset.t, b.dataset.t)) x.classList.remove('on'); });
           b.classList.add('on'); err.hidden = true;
         });
-        box.querySelector('.evok').addEventListener('click', () => {
-          const h = box.querySelector('.evh').value, sel = [...box.querySelectorAll('.opt button.on')].map((x) => x.dataset.t);
+        const fin = box.querySelector('.evph input');
+        fin?.addEventListener('change', () => { box.querySelector('.phn').textContent = fin.files[0] ? '1 foto escolhida' : ''; });
+        box.querySelector('.evok').addEventListener('click', async () => {
+          const h = box.querySelector('.evh').value, sel = [...box.querySelectorAll('.opt button.on')].map((x) => x.dataset.t), btn = box.querySelector('.evok');
           if (!h) { err.textContent = 'Escolha o horário.'; err.hidden = false; return; }
           if (!sel.length) { err.textContent = 'Escolha o tipo.'; err.hidden = false; return; }
-          d[k].push({ h, t: sel.join(' + ') }); d[k].sort((a, b) => a.h.localeCompare(b.h));
+          const ev = { h, t: sel.join(' + ') };
+          if (fin?.files[0]) { btn.disabled = true; btn.textContent = 'Enviando foto…'; try { ev.photo = await uploadPhoto(fin.files[0], k); await photoUrl(ev.photo); } catch (e2) { err.textContent = e2.message; err.hidden = false; btn.disabled = false; btn.textContent = '＋ Adicionar'; return; } fin.value = ''; box.querySelector('.phn').textContent = ''; btn.disabled = false; btn.textContent = '＋ Adicionar'; }
+          d[k].push(ev); d[k].sort((a, b) => a.h.localeCompare(b.h));
           box.querySelector('.evh').value = ''; box.querySelectorAll('.opt button.on').forEach((x) => x.classList.remove('on')); err.hidden = true; drawEv(k);
         });
-        s.querySelector(`[data-l="${k}"]`).addEventListener('click', (e) => { const i = e.target.dataset.i; if (i === undefined) return; d[k].splice(+i, 1); drawEv(k); });
+        s.querySelector(`[data-l="${k}"]`).addEventListener('click', (e) => { if (e.target.dataset.pv) return viewPhoto(photoNow(e.target.dataset.pv)); const i = e.target.dataset.i; if (i === undefined) return; d[k].splice(+i, 1); drawEv(k); });
       });
       s.querySelectorAll('.opt[data-k]').forEach((g) => g.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const on = b.classList.contains('on'); g.querySelectorAll('button').forEach((x) => x.classList.remove('on')); if (!on) b.classList.add('on'); d[g.dataset.k] = on ? null : b.textContent; }));
       drawFood();
@@ -489,7 +497,7 @@ function monitorForm(cat, day = todayISO()) {
 }
 
 /* ---------- navegação ---------- */
-const NAV = [['inicio', '🏠', 'Início'], ['pets', '🐾', 'Pets'], ['agenda', '📅', 'Agenda'], ['saude', '💚', 'Saúde'], ['perfil', '👤', 'Perfil']];
+const NAV = [['inicio', '🏠', 'Início'], ['saude', '💚', 'Saúde'], ['cotacao', '🛒', 'Cotação']];
 const page = (key, html) => `<div class="wrap">${html}</div><nav class="nav">${NAV.map(([k, i, l]) => `<a href="#/${k}" class="${k === key ? 'on' : ''}"><i>${i}</i>${l}</a>`).join('')}</nav>`;
 const petStrip = (route) => `<div class="pets">${S.cats.map((c) => { const u = photoNow(c.photo_path); return `<div class="pet ${c.id === S.sel ? 'on' : ''}" data-act="sel" data-id="${c.id}" data-r="${route}"><div class="av">${u ? `<img src="${esc(u)}" alt="">` : '🐱'}</div><b>${esc(c.name)}</b><span>${esc(age(c.birth_date) || 'gato')}</span></div>`; }).join('')}<div class="pet" data-act="addCat"><div class="av">＋</div><b>Adicionar</b><span>novo gato</span></div></div>`;
 const emptyCats = () => `<div class="card" style="text-align:center;padding:30px"><div style="font-size:50px">🐱</div><h2 style="justify-content:center">Cadastre seu primeiro gato</h2><button class="btn" data-act="addCat">Adicionar gato</button></div>`;
@@ -506,12 +514,34 @@ async function render() {
     if (v === 'pets' && p[1]) { const c = catById(p[1]); if (c) return viewPerfil(c); }
     if (v === 'emergencia') return viewEmergencia();
     if (v === 'cotacao') return viewCotacao();
-    ({ pets: viewPets, agenda: viewAgenda, saude: () => viewSaude(p[1] || 'monitor'), perfil: viewConfig }[v] || viewInicio)();
+    ({ pets: viewPets, agenda: viewAgenda, saude: () => viewSaude(p[1] || 'monitor'), perfil: viewTutor, config: viewConfig }[v] || viewInicio)();
   } catch (e) { fail(e); }
 }
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
 
 /* ---------- início ---------- */
+function bellItems() {
+  const out = [], day = todayISO();
+  for (const c of S.cats) {
+    const done = new Set(S.logs.filter((l) => l.cat_id === c.id && l.log_date === day).map((l) => lk(l.kind, l.medication_id, l.slot)));
+    tasksFor(c, medsOf(c.id), day).filter((x) => !done.has(lk(x.kind, x.med, x.slot))).forEach((x) => out.push({ cat: c, task: x, h: x.slot === 'dia' ? '99' : x.slot, late: x.slot !== 'dia' && x.slot < nowHM() }));
+    upcoming(c).filter((u) => u.days <= 0).forEach((u) => out.push({ cat: c, ev: u, h: u.hora || '98', late: u.days < 0 }));
+    medsOf(c.id).filter(lowStock).forEach((m) => out.push({ cat: c, stock: m, h: '97' }));
+  }
+  return out.sort((a, b) => a.h.localeCompare(b.h));
+}
+function openBell() {
+  const items = bellItems(), ic = { racao: '🍽️', agua: '💧', areia: '🪣', remedio: '💊' };
+  const html = items.length ? items.map((x) => {
+    if (x.task) return `<div class="chk" data-bell="1" data-cat="${x.cat.id}" data-kind="${x.task.kind}" data-slot="${esc(x.task.slot)}" data-med="${x.task.med || ''}"><div class="bx"></div><div class="w"><b>${ic[x.task.kind]} ${esc(x.task.title)}</b><span class="sub">${esc(x.cat.name)}${x.task.det ? ' · ' + esc(x.task.det) : ''}</span></div><div class="t" style="${x.late ? 'color:var(--bad);font-weight:800' : ''}">${x.task.slot === 'dia' ? 'hoje' : x.late ? 'atrasado' : x.task.slot}</div></div>`;
+    if (x.ev) return `<div class="row"><span style="font-size:22px">📅</span><div class="g"><b>${esc(x.ev.title)}</b><span class="sub">${esc(x.cat.name)} · ${esc(x.ev.kind)}${x.ev.hora ? ' às ' + esc(x.ev.hora) : ''}</span></div>${dueBadge(x.ev.date)}</div>`;
+    return `<div class="row"><span style="font-size:22px">📦</span><div class="g"><b>${esc(x.stock.name)} acabando</b><span class="sub">${esc(x.cat.name)} · restam ${br(x.stock.stock)} doses</span></div><span class="bd bad">repor</span></div>`;
+  }).join('') : '<div class="empty" style="text-align:center;padding:20px">Tudo feito por hoje 🎉</div>';
+  modal('O que falta hoje', `<div class="sub" style="margin:-8px 0 10px">Toque para marcar como feito.</div>${html}<button type="button" class="btn gh" data-close>Fechar</button>`, (s) => {
+    s.querySelector('[data-close]').onclick = () => { closeModal(); render(); };
+    s.addEventListener('click', async (e) => { const el = e.target.closest('[data-bell]'); if (!el) return; el.classList.add('done'); el.querySelector('.bx').textContent = '✓'; await ACT.toggle(el); openBell(); });
+  });
+}
 function alertsAll() {
   const out = [];
   for (const c of S.cats) {
@@ -536,9 +566,10 @@ function weightChartBig(pts) {
     ${labels.map((pt) => `<text x="${X(parse(pt.measured_on).getTime())}" y="${H - 6}" font-size="10" text-anchor="middle" fill="var(--mut)">${fdShort(pt.measured_on)}</text>`).join('')}</svg>`;
 }
 function viewInicio() {
-  const nome = S.settings.tutor?.nome, al = alertsAll();
+  const nome = S.settings.tutor?.nome, nb = bellItems().length;
   const head = `<div class="bar"><div style="flex:1"><div class="sub">Bem-vinda${nome ? ', ' + esc(nome.split(' ')[0]) : ''}</div><h1>Meus gatos</h1></div>
-    <button class="emg" data-go="#/emergencia">🚨 Emergência</button><button class="ib bell" data-go="#/agenda" aria-label="Avisos">🔔${al.length ? `<em>${al.length}</em>` : ''}</button></div>`;
+    <button class="ib bell" data-act="bell" aria-label="O que falta hoje">🔔${nb ? `<em>${nb}</em>` : ''}</button><button class="ib" data-go="#/perfil" aria-label="Perfil">👤</button><button class="ib" data-go="#/config" aria-label="Configurações">⚙️</button></div>
+    <div class="quick"><button data-go="#/pets">🐾 Pets</button><button data-go="#/agenda">📅 Agenda</button><button data-go="#/cotacao">🛒 Cotação</button><button class="qe" data-go="#/emergencia">🚨 Emergência</button></div>`;
   if (!S.cats.length) return (app.innerHTML = page('inicio', head + emptyCats()));
   const cat = selCat(), day = todayISO(), t = tasksFor(cat, medsOf(cat.id), day), ws = weightsOf(cat.id), lw = ws[ws.length - 1];
   const logs = new Map(logsOf(cat.id).filter((l) => l.log_date === day).map((l) => [lk(l.kind, l.medication_id, l.slot), l]));
@@ -547,12 +578,13 @@ function viewInicio() {
   const pend = t.filter((x) => !logs.has(lk(x.kind, x.med, x.slot)) && x.kind === 'remedio').map((x) => ({ icon: '💊', title: x.title, sub: x.slot === 'dia' ? 'Hoje' : `Hoje, às ${x.slot}`, badge: x.slot !== 'dia' && x.slot < nowHM() ? '<span class="bd bad">atrasado</span>' : '<span class="bd warn">pendente</span>' }));
   const nexts = upcoming(cat).slice(0, 5).map((u) => ({ icon: { vacina: '💉', parasita: '🪲', consulta: '🩺', higiene: '🛁', evento: '📅', med: '💊' }[u.type] || '📅', title: u.title, sub: u.days === 0 ? 'Hoje' : u.days < 0 ? `Atrasado ${-u.days} d` : `Daqui a ${u.days} ${u.days === 1 ? 'dia' : 'dias'}`, badge: u.days <= 3 ? dueBadge(u.date) : '' }));
   const cuid = [...pend, ...nexts];
+  const medsToday = t.filter((x) => x.kind === 'remedio');
+  const medCard = !medsToday.length ? '' : pend.length ? `<div class="stat" style="border:2px solid var(--bad)"><div class="l">💊 Remédio pendente</div><div class="v" style="color:var(--bad)">${pend.length}</div><div class="sub">${esc(pend[0].title)}</div></div>` : '<div class="stat"><div class="l">💊 Remédios de hoje</div><div class="v" style="color:var(--ok)">✓</div><div class="sub">todos dados</div></div>';
   const chk = (x) => { const g = logs.get(lk(x.kind, x.med, x.slot)), late = !g && x.slot !== 'dia' && x.slot < nowHM();
     return `<div class="chk ${g ? 'done' : ''}" data-act="toggle" data-cat="${cat.id}" data-kind="${x.kind}" data-slot="${esc(x.slot)}" data-med="${x.med || ''}"><div class="bx">${g ? '✓' : ''}</div><div class="w"><b>${esc(x.title)}</b><span class="sub">${esc(x.det)}</span></div><div class="t" style="${late ? 'color:var(--bad);font-weight:800' : ''}">${g ? 'feito ' + new Date(g.done_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : late ? 'atrasado' : ''}</div></div>`; };
   app.innerHTML = page('inicio', `${head}${petStrip('inicio')}
     <div class="bar" style="margin:4px 2px 8px"><h2 style="flex:1;margin:0;font-size:19px">Resumo ${cat.sex === 'M' ? 'do' : 'da'} ${esc(cat.name)}</h2><span class="sub">Hoje</span></div>
-    <div class="stats"><div class="stat"><div class="l">⚖️ Peso atual</div><div class="v">${lw ? br(lw.kg) + ' kg' : '-'}</div><div class="sub">${lw ? 'em ' + fd(lw.measured_on) : 'sem registro'}</div></div>
-      <div class="stat"><div class="l">✅ Cuidados de hoje</div><div class="v">${n}/${t.length}</div><div class="sub">${t.length - n ? `${t.length - n} pendência${t.length - n > 1 ? 's' : ''}` : 'tudo feito'}</div></div></div>
+    <div class="stats" style="${medCard ? '' : 'grid-template-columns:1fr'}"><div class="stat"><div class="l">⚖️ Peso atual</div><div class="v">${lw ? br(lw.kg) + ' kg' : '-'}</div><div class="sub">${lw ? 'em ' + fd(lw.measured_on) : 'sem registro'}</div></div>${medCard}</div>
     ${section('Hoje', t.map(chk).join(''))}
     <div class="card" data-act="monitor" data-cat="${cat.id}" style="cursor:pointer"><h2>📋 Registro do dia<span class="sp"></span><span class="sb">Abrir</span></h2>
       <div class="three" style="grid-template-columns:repeat(4,1fr);text-align:center"><div><span class="sub">🍽️ Comeu</span><div style="font-size:20px;font-weight:800">${ds.f.avg != null ? ds.f.avg + '%' : '-'}</div></div><div><span class="sub">🚽 Xixi</span><div style="font-size:20px;font-weight:800">${ds.xixi.length}</div></div><div><span class="sub">💩 Cocô</span><div style="font-size:20px;font-weight:800">${ds.coco.length}</div></div><div><span class="sub">🤮 Vômito</span><div style="font-size:20px;font-weight:800;${ds.vomito.length ? 'color:var(--bad)' : ''}">${ds.vomito.length}</div></div></div>
@@ -565,7 +597,7 @@ function viewInicio() {
 function viewPets() {
   const cards = S.cats.map((c) => { const u = photoNow(c.photo_path), ws = weightsOf(c.id), lw = ws[ws.length - 1];
     return `<div class="cc" data-go="#/pets/${c.id}"><div class="ph">${u ? `<img src="${esc(u)}" alt="">` : '🐱'}</div><div class="in"><div class="nm">${esc(c.name)}</div><div class="sub">${esc([age(c.birth_date), { F: 'fêmea', M: 'macho' }[c.sex], lw ? br(lw.kg) + ' kg' : ''].filter(Boolean).join(' · ') || 'Toque para completar o perfil')}</div></div></div>`; }).join('');
-  app.innerHTML = page('pets', `<div class="bar"><h1>Meus pets</h1></div><div class="grid">${cards}<div class="cc addc" data-act="addCat">＋ Adicionar gato</div></div>`);
+  app.innerHTML = page('', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1 style="flex:1">Meus pets</h1><button class="sb" data-act="addCat">＋ Adicionar gato</button></div><div class="sub" style="margin:-6px 2px 12px">Toque em um gato para ver e editar o perfil dele.</div><div class="grid">${cards}<div class="cc addc" data-act="addCat">＋ Adicionar gato</div></div>`);
 }
 function heroHTML(cat, back) {
   const u = photoNow(cat.photo_path), w = weightsOf(cat.id), lw = w[w.length - 1];
@@ -580,7 +612,7 @@ function viewPerfil(cat) {
   if (lw && pw) { const d = Math.round((lw.kg - pw.kg) * 100) / 100; trend = d === 0 ? 'estável' : `${d > 0 ? '+' : ''}${br(d.toFixed(2))} kg desde ${fd(pw.measured_on)}`; }
   const goalTxt = cat.weight_goal && lw ? (() => { const d = Math.round((lw.kg - cat.weight_goal) * 100) / 100; return d === 0 ? 'na meta 🎯' : `${br(Math.abs(d).toFixed(2))} kg ${d > 0 ? 'acima' : 'abaixo'} da meta`; })() : '';
   const dietas = recs(cat.id, 'dieta');
-  app.innerHTML = page('pets', `${heroHTML(cat, '#/pets')}
+  app.innerHTML = page('', `${heroHTML(cat, '#/pets')}
     ${section('📋 Dados', `<div class="facts">${fact('Nome', cat.name)}${fact('Nascimento', fd(cat.birth_date))}${fact('Sexo', { F: 'Fêmea', M: 'Macho' }[cat.sex])}${fact('Raça', cat.breed)}${fact('Pelagem', cat.color)}${fact('Castrado(a)', cat.neutered === true ? 'Sim' + (e.castr ? ' em ' + fd(e.castr) : '') : cat.neutered === false ? 'Não' : '')}${fact('Microchip', cat.microchip)}${fact('Tipo sanguíneo', e.sangue)}${fact('Origem', e.origem)}${fact('Seguro / plano', e.plano)}</div>`, `<button class="sb" data-act="editCat" data-id="${cat.id}">Editar</button>`)}
     ${section('⚖️ Controle de peso', `${lw ? `<div style="font-size:32px;font-weight:800">${br(lw.kg)} kg</div><div class="sub">em ${fd(lw.measured_on)}${trend ? ' · ' + esc(trend) : ''}</div>` : '<div class="empty">Nenhuma pesagem ainda.</div>'}
       ${cat.weight_goal ? `<div class="sub" style="margin-top:4px">Meta: ${br(cat.weight_goal)} kg ${goalTxt ? '· ' + goalTxt : ''}</div>` : ''}
@@ -595,15 +627,19 @@ function viewPerfil(cat) {
 
 /* ---------- agenda (todos os gatos) ---------- */
 function viewAgenda() {
-  const ym = S.agMonth || todayISO().slice(0, 7), all = [];
+  const all = [];
   S.cats.forEach((c) => upcoming(c).forEach((u) => all.push({ ...u, cat: c })));
-  alertsAll().filter((a) => a.kind === 'Estoque').forEach((a) => all.unshift(a));
-  all.sort((a, b) => a.date.localeCompare(b.date));
-  const marks = {}; all.forEach((u) => { if (u.date.startsWith(ym)) marks[u.date] = 'p'; });
-  app.innerHTML = page('agenda', `<div class="bar"><h1 style="flex:1">Agenda</h1>${S.cats.length ? '<button class="sb" data-act="newRec" data-type="evento">＋ Compromisso</button>' : ''}</div>
-    ${section('📅 Calendário', calendar(ym, marks, 'agNav', null))}
-    ${section('Próximos cuidados', all.length ? all.map((u) => `<div class="row cl" data-act="editRec" data-type="${u.type || ''}" data-rid="${u.rid || ''}" data-med="${u.med || ''}" data-id="${u.cat.id}">
-      <div class="g"><b>${esc(u.title)}</b><span class="sub">${esc(u.cat.name)} · ${esc(u.kind)} · ${fd(u.date)}${u.hora ? ' às ' + esc(u.hora) : ''}</span></div>${u.kind === 'Estoque' ? '<span class="bd bad">repor</span>' : dueBadge(u.date, 'agendado')}</div>`).join('') : '<div class="empty">Nada agendado. Reforços de vacina, antiparasitários, retornos e fim de tratamento aparecem aqui sozinhos.</div>')}`);
+  all.sort((a, b) => a.date.localeCompare(b.date) || (a.hora || '').localeCompare(b.hora || ''));
+  const grp = (x) => (x.days < 0 ? 'Atrasados' : x.days === 0 ? 'Hoje' : x.days === 1 ? 'Amanhã' : x.days <= 7 ? 'Próximos 7 dias' : 'Mais pra frente');
+  const groups = {}; all.forEach((x) => (groups[grp(x)] ||= []).push(x));
+  const ic = { vacina: '💉', parasita: '🪲', consulta: '🩺', higiene: '🛁', evento: '📅', med: '💊' };
+  const week = [...Array(7)].map((_, i) => { const d = iso(new Date(Date.now() + i * 86400000)); const n = all.filter((x) => x.date === d).length; return `<div class="wd ${i === 0 ? 'td' : ''}"><span>${parse(d).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${parse(d).getDate()}</b><i class="${n ? 'p' : ''}"></i></div>`; }).join('');
+  app.innerHTML = page('', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1 style="flex:1">Agenda</h1>${S.cats.length ? '<button class="sb" data-act="newRec" data-type="evento">＋ Compromisso</button>' : ''}</div>
+    <div class="week">${week}</div>
+    ${Object.keys(groups).length ? ['Atrasados', 'Hoje', 'Amanhã', 'Próximos 7 dias', 'Mais pra frente'].filter((g) => groups[g]).map((g) => section(g, groups[g].map((u) => `<div class="row cl" data-act="editRec" data-type="${u.type || ''}" data-rid="${u.rid || ''}" data-med="${u.med || ''}" data-id="${u.cat.id}">
+      <span style="font-size:22px">${ic[u.type] || '📅'}</span><div class="g"><b>${esc(u.title)}</b><span class="sub">${esc(u.cat.name)} · ${esc(u.kind)} · ${fd(u.date)}${u.hora ? ' às ' + esc(u.hora) : ''}</span></div>${dueBadge(u.date, 'agendado')}</div>`).join(''))).join('')
+      : section('Nada agendado', '<div class="empty">Consultas, reforços de vacina, antiparasitários, retornos e fim de tratamento aparecem aqui sozinhos. Use “＋ Compromisso” para marcar uma consulta ou check-up.</div>')}
+    <div class="sub" style="margin:4px">As tarefas do dia (ração, água, areia, remédio) ficam no 🔔 do Início.</div>`);
 }
 
 /* ---------- saúde ---------- */
@@ -639,7 +675,7 @@ const SAUDE = {
     });
     const urgent = alerts.some(([lv]) => lv === 'bad');
     return section('📋 Registro de hoje', `<div class="three" style="grid-template-columns:repeat(4,1fr);text-align:center;margin-bottom:8px"><div><span class="sub">🍽️ Comeu</span><div style="font-size:20px;font-weight:800">${ds.f.avg != null ? ds.f.avg + '%' : '-'}</div></div><div><span class="sub">🚽 Xixi</span><div style="font-size:20px;font-weight:800">${ds.xixi.length}</div></div><div><span class="sub">💩 Cocô</span><div style="font-size:20px;font-weight:800">${ds.coco.length}</div></div><div><span class="sub">🤮 Vômito</span><div style="font-size:20px;font-weight:800">${ds.vomito.length}</div></div></div>
-      <div class="ana">🧠 ${esc(appetiteText(cat, ds.f, foodDay(cat, prevDay(t))))}</div>`, `<button class="sb" data-act="monitor" data-cat="${cat.id}">${monOf(cat.id, t) ? 'Editar' : 'Preencher'}</button>`) +
+      <div class="ana">🧠 ${esc(appetiteText(cat, ds.f, foodDay(cat, prevDay(t))))}</div>${EVK.flatMap((k) => ds[k].map((x) => ({ k, ...x }))).sort((a, b) => a.h.localeCompare(b.h)).map((x) => `<div class="row">${x.photo && photoNow(x.photo) ? `<img class="thumb" src="${esc(photoNow(x.photo))}" data-act="pview" data-path="${esc(x.photo)}" alt="" style="cursor:pointer">` : `<span class="dot ${evLevel(x.k, x.t)}"></span>`}<div class="g"><b>${esc(x.h)} · ${EV[x.k].label}</b><span class="sub">${esc(x.t)}</span></div></div>`).join('')}`, `<button class="sb" data-act="monitor" data-cat="${cat.id}">${monOf(cat.id, t) ? 'Editar' : 'Preencher'}</button>`) +
       (alerts.length ? section('⚠️ O que mudou nos últimos 3 dias', alerts.map(([lv, a]) => `<div class="row"><span class="dot ${lv}"></span><div class="g">${esc(a)}</div></div>`).join('') + `<div class="sub" style="margin-top:6px">${urgent ? 'Tem item em vermelho: vale falar com a veterinária logo. Sangue, esforço para fazer xixi sem sair nada ou vômito escuro pedem atendimento sem demora.' : 'Se a mudança continuar ou piorar, vale falar com a veterinária.'}</div>`) : '') +
       section('Últimos 14 dias', `<div class="mgrid"><table><tr><th></th>${days.map((d) => `<th>${parse(d).getDate()}</th>`).join('')}</tr>${rows}</table></div><div class="sub" style="margin-top:8px">🟢 normal · 🟡 diferente · 🔴 atenção · números = quantas vezes · cinza = não registrado</div>
         <div style="font-size:13px;color:var(--mut);font-weight:700;margin-top:12px">Editar outro dia</div><div class="opt sm">${days.slice(-7).map((d) => `<button type="button" data-act="monitor" data-cat="${cat.id}" data-day="${d}">${fdShort(d)}</button>`).join('')}</div>`);
@@ -733,7 +769,7 @@ function viewCotacao() {
     <td><input data-f="loja" value="${esc(q?.loja)}" placeholder="Cobasi"></td><td><input data-f="marca" value="${esc(q?.marca)}" placeholder="Golden"></td>
     <td><input data-f="peso_kg" inputmode="decimal" value="${q?.peso_kg != null ? br(q.peso_kg) : ''}" placeholder="10,1"></td><td><input data-f="preco" inputmode="decimal" value="${q?.preco != null ? br(q.preco) : ''}" placeholder="150"></td>
     <td class="pk">${q && ppk(q) ? 'R$ ' + br(ppk(q).toFixed(2)) + (best && q.id === best.id ? ' 🏆' : '') : ''}</td><td>${q ? `<button data-act="delQ" data-qid="${q.id}">✕</button>` : ''}</td></tr>`;
-  app.innerHTML = page('perfil', `<div class="bar"><button class="ib" data-go="#/perfil" aria-label="Voltar">‹</button><h1>Cotação de ração</h1></div>
+  app.innerHTML = page('cotacao', `<div class="bar"><h1>🛒 Cotação de ração</h1></div><div class="sub" style="margin:-6px 2px 12px">Anote os preços que encontrar e veja qual compensa mais por quilo.</div>
     ${best ? `<div class="card" style="border:2px solid var(--ok)"><div class="sub">🏆 Mais em conta por quilo</div><div style="font-size:22px;font-weight:800">${esc(best.marca || '')} na ${esc(best.loja || '')}</div><div>R$ ${br(ppk(best).toFixed(2))}/kg · ${br(best.peso_kg)} kg por R$ ${br((+best.preco).toFixed(2))}</div>
       ${valid.length > 1 ? (() => { const worst = valid.reduce((a, b) => (ppk(a) >= ppk(b) ? a : b)); const dif = (ppk(worst) - ppk(best)) * best.peso_kg; return dif > 0.009 ? `<div class="sub" style="margin-top:4px">Economia de R$ ${br(dif.toFixed(2))} em ${br(best.peso_kg)} kg comparado com a opção mais cara.</div>` : ''; })() : ''}</div>` : ''}
     <div class="card" style="overflow-x:auto"><table class="qt" id="qt"><tr><th>Loja</th><th>Marca</th><th>Peso (kg)</th><th>Preço (R$)</th><th>R$/kg</th><th></th></tr>${qs.map(row).join('')}${row(null)}</table>
@@ -772,6 +808,8 @@ function aiPrompt(cat, q) {
 /* ---------- ações ---------- */
 const catFrom = (el) => catById(el.dataset.id || el.dataset.cat) || selCat();
 const ACT = {
+  bell: () => openBell(),
+  pview: (el) => viewPhoto(photoNow(el.dataset.path)),
   sel: (el) => { setSel(el.dataset.id); location.hash === '#/' + el.dataset.r ? render() : (location.hash = '#/' + el.dataset.r); },
   exitEmg: () => { document.body.classList.remove('epage'); location.hash = '#/inicio'; },
   addCat: () => catDataForm(null),
@@ -925,14 +963,19 @@ function medForm(cat, m) {
 }
 
 /* ---------- perfil / configurações ---------- */
+function viewTutor() {
+  const tu = S.settings.tutor || {};
+  app.innerHTML = page('', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1>👤 Meu perfil</h1></div>
+    ${section('Tutor(a)', `<form id="tuf">${F('Nome', 'nome', tu.nome)}<div class="two">${F('Telefone', 'tel', tu.tel, 'tel')}${F('E-mail', 'email', tu.email || user.email, 'email')}</div>${F('Endereço', 'end', tu.end)}
+      <div style="font-weight:800;margin:6px 0 10px">🚨 Contato de emergência</div><div class="two">${F('Nome', 'emNome', tu.emNome)}${F('Telefone', 'emTel', tu.emTel, 'tel')}</div>${FL('Parentesco / relação', 'emRel', ['Mãe', 'Pai', 'Irmã', 'Irmão', 'Amiga', 'Amigo', 'Vizinho(a)'], tu.emRel)}
+      <button class="btn">Salvar</button></form>`)}
+    <div class="sub" style="margin:4px">Esses dados aparecem no modo emergência de cada gato.</div>`);
+  document.getElementById('tuf').onsubmit = async (e) => { e.preventDefault(); await saveSettings({ tutor: Object.fromEntries(new FormData(e.target)) }); toast('Dados salvos'); };
+}
 function viewConfig() {
-  const t = { ...PRESETS.clara, ...S.settings.theme }, tu = S.settings.tutor || {};
+  const t = { ...PRESETS.clara, ...S.settings.theme };
   if (!document.getElementById('allfonts')) { const l = document.createElement('link'); l.id = 'allfonts'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?' + FONTS.map((f) => 'family=' + encodeURIComponent(f) + ':wght@700').join('&') + '&display=swap'; document.head.appendChild(l); }
-  app.innerHTML = page('perfil', `<div class="bar"><h1>Perfil</h1></div>
-    <div class="card" data-go="#/cotacao" style="cursor:pointer"><h2>🛒 Cotação de ração<span class="sp"></span><span class="sub">${S.quotes.length} preço${S.quotes.length === 1 ? '' : 's'} ›</span></h2><div class="sub">Compare lojas e marcas pelo preço por quilo.</div></div>
-    ${section('👤 Tutor(a)', `<form id="tuf">${F('Nome', 'nome', tu.nome)}<div class="two">${F('Telefone', 'tel', tu.tel, 'tel')}${F('E-mail', 'email', tu.email || user.email, 'email')}</div>${F('Endereço', 'end', tu.end)}
-      <div style="font-weight:800;margin:6px 0 10px">Contato de emergência</div><div class="two">${F('Nome', 'emNome', tu.emNome)}${F('Telefone', 'emTel', tu.emTel, 'tel')}</div>${FL('Parentesco / relação', 'emRel', ['Mãe', 'Pai', 'Irmã', 'Irmão', 'Amiga', 'Amigo', 'Vizinho(a)'], tu.emRel)}
-      <button class="btn">Salvar dados</button></form>`)}
+  app.innerHTML = page('', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1>⚙️ Configurações</h1></div>
     ${section('🎨 Aparência', `<div class="sub" style="margin-bottom:10px">Escolha um tema pronto ou monte o seu.</div>
       <div class="presets">${Object.entries(PRESETS).map(([k, p]) => `<div class="pre ${t.preset === k ? 'on' : ''}" data-act="preset" data-k="${k}" style="background:${p.bg};color:${p.mode === 'escuro' ? '#f3f0ea' : '#1f1d29'};font-family:'${p.font}'">
         <div class="sw"><i style="background:${p.p}"></i><i style="background:${p.a}"></i></div><b>${p.name}</b></div>`).join('')}</div>
@@ -944,7 +987,6 @@ function viewConfig() {
   const thf = document.getElementById('thf');
   thf.oninput = () => { const f = new FormData(thf); applyTheme({ p: f.get('p'), a: f.get('a'), bg: f.get('bg'), mode: f.get('mode'), font: f.get('font') }); };
   thf.onsubmit = async (e) => { e.preventDefault(); const f = new FormData(thf); await saveSettings({ theme: { p: f.get('p'), a: f.get('a'), bg: f.get('bg'), mode: f.get('mode'), font: f.get('font'), preset: null } }); toast('Aparência salva'); viewConfig(); };
-  document.getElementById('tuf').onsubmit = async (e) => { e.preventDefault(); await saveSettings({ tutor: Object.fromEntries(new FormData(e.target)) }); toast('Dados salvos'); };
 }
 async function saveSettings(patch) {
   S.settings = { ...S.settings, ...patch };
