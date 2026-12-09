@@ -158,3 +158,20 @@ label.f textarea{min-height:72px;resize:vertical}
 .hero.sm{height:200px}
 .bell{position:relative}
 .bell em{position:absolute;top:-4px;right:-4px;background:var(--bad);color:#fff;font-style:normal;font-size:11px;font-weight:800;border-radius:10px;padding:1px 6px}
+.msec{margin-bottom:14px}.msec>b{display:block;margin-bottom:4px}
+.mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
+.mrow .mh{font-weight:800;min-width:52px}
+.opt.sm{margin:4px 0 8px}.opt.sm button{padding:6px 10px;font-size:13px}
+.opt button.lv-bad{border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.evl{display:flex;flex-wrap:wrap;gap:6px}
+.evc{border-radius:20px;padding:4px 6px 4px 10px;font-size:13px;font-weight:700;background:var(--line)}
+.evc.lv-ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.evc.lv-warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}.evc.lv-bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.evc button{border:0;background:none;color:inherit;cursor:pointer}
+.cnt{color:var(--p)}
+.ana{background:color-mix(in srgb,var(--p) 8%,var(--card));border-radius:14px;padding:10px 12px;font-size:14px;margin-top:6px}
+.chipnav{display:flex;gap:6px;align-items:flex-start}.chipnav .chips{flex:1;min-width:0}.chipnav .ib{width:36px;height:36px;text-decoration:none;font-size:20px}
+.pnav{display:flex;justify-content:space-between;gap:10px;margin:4px 0 14px}.pnav a{background:var(--card);color:var(--p);text-decoration:none;font-weight:800;font-size:14px;padding:10px 14px;border-radius:14px}
+.mgrid .dot{width:18px;height:18px;line-height:18px;font-size:10px;color:#fff;font-weight:800;text-align:center}
+.meals{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.mpill{font-size:12px;font-weight:800;border-radius:10px;padding:2px 7px;background:var(--line);color:var(--mut)}
+.mpill.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}.mpill.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}.mpill.bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}.mpill.p{background:color-mix(in srgb,var(--p) 14%,transparent);color:var(--p)}

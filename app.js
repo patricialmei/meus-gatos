@@ -190,7 +190,8 @@ function renderNewPassword(msg = '') {
 function tasksFor(cat, meds, day) {
   const t = [], meals = sortT(cat.meal_times);
   const per = cat.food_grams_per_day && meals.length ? Math.round((cat.food_grams_per_day / meals.length) * 10) / 10 : null;
-  if (meals.length) meals.forEach((h) => t.push({ kind: 'racao', slot: h, med: null, title: `Ração das ${h}`, det: [cat.food_name, per ? `${br(per)} g` : ''].filter(Boolean).join(' · ') }));
+  if ((cat.extra || {}).meal_mode === 'livre') t.push({ kind: 'racao', slot: 'dia', med: null, title: 'Ração à vontade: completar o pote', det: cat.food_name || '' });
+  else if (meals.length) meals.forEach((h) => t.push({ kind: 'racao', slot: h, med: null, title: `Ração das ${h}`, det: [cat.food_name, per ? `${br(per)} g` : ''].filter(Boolean).join(' · ') }));
   else t.push({ kind: 'racao', slot: 'dia', med: null, title: 'Ração do dia', det: [cat.food_name, cat.food_grams_per_day ? `${br(cat.food_grams_per_day)} g` : ''].filter(Boolean).join(' · ') });
   t.push({ kind: 'agua', slot: 'dia', med: null, title: 'Água fresca', det: 'Trocar e completar o pote' });
   meds.filter((m) => m.active && (!m.start_date || m.start_date <= day) && (!m.end_date || m.end_date >= day)).forEach((m) => {
@@ -203,17 +204,17 @@ const lk = (k, m, s) => `${k}|${m || ''}|${s}`;
 
 /* ---------- registros genéricos ---------- */
 const SPEC = {
-  vacina: { label: 'vacina', title: ['Vacina', ['V3', 'V4', 'V5', 'Antirrábica', 'FeLV', 'Giárdia']], date: 'Aplicada em', due: 'Próximo reforço', fields: [['lote', 'Lote'], ['vet', 'Aplicada por']], photo: 'Foto do comprovante' },
+  vacina: { label: 'vacina', title: ['Vacina', ['V3 (tríplice felina)', 'V4 (quádrupla felina)', 'V5 (quíntupla felina)', 'Antirrábica', 'FeLV (leucemia felina)', 'Panleucopenia', 'Rinotraqueíte e calicivirose', 'Clamidiose', 'Bordetella', 'PIF (peritonite infecciosa felina)', 'Dermatofitose (micose)']], date: 'Aplicada em', due: 'Próximo reforço', fields: [['lote', 'Lote'], ['vet', 'Aplicada por']], photo: 'Foto do comprovante' },
   dieta: { label: 'mudança de dieta', title: ['Nova ração / dieta', []], date: 'A partir de', fields: [['motivo', 'Motivo'], ['transicao', 'Como foi a transição', 'textarea']] },
   parasita: { label: 'antiparasitário', title: ['Produto', []], date: 'Aplicado em', due: 'Próxima dose', fields: [['tipo', 'Tipo', 'select', ['Vermífugo', 'Antipulgas', 'Carrapaticida', 'Combo (pulgas + vermes)', 'Coleira']], ['dose', 'Dose']] },
-  exame: { label: 'exame', title: ['Tipo de exame', ['Hemograma', 'Bioquímico', 'Urina', 'Fezes', 'FIV/FeLV', 'Raio-X', 'Ultrassom', 'Ecocardiograma', 'T4 / tireoide', 'Check-up completo']], date: 'Data', fields: [['lab', 'Laboratório / clínica']], photo: 'Foto do laudo', ind: true },
+  exame: { label: 'exame', title: ['Tipo de exame', ['Hemograma completo', 'Bioquímico (perfil renal)', 'Bioquímico (perfil hepático)', 'Perfil bioquímico completo', 'Check-up completo', 'SDMA', 'Eletrólitos', 'Glicemia', 'Frutosamina', 'T4 total / T4 livre (tireoide)', 'Urinálise (urina tipo 1)', 'Urocultura', 'Relação proteína/creatinina urinária (UPC)', 'Coproparasitológico (fezes)', 'Teste rápido FIV/FeLV', 'PCR para PIF / coronavírus', 'PCR painel respiratório', 'Toxoplasmose', 'Micoplasma (hemoplasmose)', 'Lipase pancreática (fPLI)', 'Tipagem sanguínea', 'Pressão arterial', 'Raio-X', 'Ultrassom abdominal', 'Ecocardiograma', 'Eletrocardiograma', 'Raio-X odontológico', 'Exame oftalmológico', 'Citologia', 'Biópsia / histopatológico', 'Raspado de pele', 'Cultura fúngica', 'Tricograma', 'Tomografia', 'Ressonância magnética']], date: 'Data', fields: [['lab', 'Laboratório / clínica']], photo: 'Foto do laudo', ind: true },
   consulta: { label: 'consulta', title: ['Motivo', ['Check-up', 'Vacina', 'Retorno', 'Emergência', 'Castração', 'Dente', 'Pele', 'Outro']], date: 'Data', due: 'Retorno', fields: [['vet', 'Veterinária'], ['diag', 'Diagnóstico', 'textarea'], ['presc', 'Prescrição', 'textarea'], ['custo', 'Valor (R$)']] },
   diario: { label: 'sintoma', title: ['O que aconteceu', ['Vômito', 'Bola de pelo', 'Diarreia', 'Cocô diferente', 'Xixi fora da caixa', 'Sangue na urina', 'Não comeu', 'Bebendo muita água', 'Apatia', 'Espirros', 'Coceira', 'Ferimento', 'Mancando']], date: 'Data', fields: [['hora', 'Hora', 'time'], ['int', 'Intensidade', 'select', ['Leve', 'Moderada', 'Forte']]], photo: 'Foto (opcional)' },
   higiene: { label: 'cuidado', title: ['Cuidado', ['Banho', 'Corte de unhas', 'Escovação dos dentes', 'Escovação do pelo', 'Limpeza de ouvido', 'Troca total da areia', 'Limpeza do bebedouro']], date: 'Feito em', due: 'Próxima vez' },
   evento: { label: 'compromisso', title: ['O quê', ['Check-up', 'Consulta', 'Exame', 'Vacina', 'Castração', 'Banho e tosa', 'Retorno']], date: 'Data', fields: [['hora', 'Hora', 'time'], ['local', 'Local']] },
   condicao: { label: 'condição', title: ['Descrição', []], date: 'Desde / data', fields: [['tipo', 'Tipo', 'select', ['Alergia', 'Doença crônica', 'Cirurgia', 'Internação', 'Intolerância alimentar', 'Fratura', 'Outra']], ['trat', 'Tratamento / cuidados', 'textarea']] },
 };
-const IND_NAMES = ['Hemácias', 'Hematócrito', 'Hemoglobina', 'Leucócitos', 'Plaquetas', 'Ureia', 'Creatinina', 'SDMA', 'ALT (TGP)', 'AST (TGO)', 'Fosfatase alcalina', 'Glicose', 'Proteínas totais', 'Albumina', 'Globulinas', 'Fósforo', 'Potássio', 'Sódio', 'Cálcio', 'Colesterol', 'Triglicerídeos', 'T4 total', 'Densidade urinária', 'pH urinário', 'Proteína urinária'];
+const IND_NAMES = ['Hemácias', 'Hematócrito', 'Hemoglobina', 'VCM', 'CHCM', 'Leucócitos', 'Neutrófilos', 'Linfócitos', 'Monócitos', 'Eosinófilos', 'Plaquetas', 'Bilirrubina total', 'GGT', 'Amilase', 'Lipase (fPLI)', 'Frutosamina', 'T4 livre', 'Cloro', 'Magnésio', 'Relação proteína/creatinina (UPC)', 'Pressão sistólica', 'Ureia', 'Creatinina', 'SDMA', 'ALT (TGP)', 'AST (TGO)', 'Fosfatase alcalina', 'Glicose', 'Proteínas totais', 'Albumina', 'Globulinas', 'Fósforo', 'Potássio', 'Sódio', 'Cálcio', 'Colesterol', 'Triglicerídeos', 'T4 total', 'Densidade urinária', 'pH urinário', 'Proteína urinária'];
 function recordForm(cat, type, rec = null, preset = {}) {
   const sp = SPEC[type], d = rec?.data || {}, v = { title: preset.title ?? rec?.title ?? '', date: rec?.date ?? preset.date ?? todayISO(), due: rec?.due ?? '' };
   let html = FL(sp.title[0], 'title', sp.title[1], v.title);
@@ -341,6 +342,7 @@ async function loadAll() {
   ]);
   for (const x of [c, m, l, r, w, q]) if (x.error) throw x.error;
   Object.assign(S, { cats: c.data, meds: m.data, logs: l.data, records: r.data, weights: w.data, quotes: q.data, from });
+  S.records.forEach((x) => { if (x.type === 'monitor' && x.data) for (const k of ['xixi', 'coco', 'vomito']) if (!Array.isArray(x.data[k])) delete x.data[k]; });
   if (st.data) { S.settings = st.data; if (st.data.theme && Object.keys(st.data.theme).length) applyTheme(st.data.theme); }
   let sel = null; try { sel = localStorage.getItem('gatos_sel'); } catch {}
   S.sel = S.cats.find((x) => x.id === sel)?.id || S.cats[0]?.id || null;
@@ -362,31 +364,103 @@ const setSel = (id) => { S.sel = id; try { localStorage.setItem('gatos_sel', id)
 const lowStock = (m) => m.stock !== null && m.stock !== undefined && m.active && m.stock <= (m.stock_alert ?? Math.max(3, (m.times?.length || 1) * 3));
 
 /* ---------- monitoramento diário (itens de gato) ---------- */
+const PCT = [[100, 'Comeu tudo'], [75, '75%'], [50, 'Metade'], [25, '25%'], [0, 'Não comeu']];
+const EV = {
+  xixi: { label: '🚽 Xixi', types: [['Normal', 'ok'], ['Pouquinho', 'warn'], ['Muito volume', 'warn'], ['Fora da caixa', 'warn'], ['Com sangue / rosado', 'bad'], ['Esforço sem sair nada', 'bad']] },
+  coco: { label: '💩 Cocô', types: [['Firme (normal)', 'ok'], ['Durinho / ressecado', 'warn'], ['Pastoso', 'warn'], ['Gosmento / com muco', 'warn'], ['Diarreia (líquido)', 'bad'], ['Com sangue', 'bad'], ['Preto / muito escuro', 'bad']] },
+  vomito: { label: '🤮 Vômito', types: [['Bola de pelo', 'warn'], ['Ração inteira, logo após comer', 'warn'], ['Amarelo / espumoso (bile)', 'warn'], ['Espuma branca', 'warn'], ['Transparente / líquido', 'warn'], ['Verde (capim ou planta)', 'warn'], ['Com vermes', 'bad'], ['Com objeto (fio, plástico)', 'bad'], ['Vermelho / com sangue', 'bad'], ['Marrom escuro (borra de café)', 'bad']] },
+};
+const evLevel = (k, t) => EV[k].types.find((x) => x[0] === t)?.[1] || 'warn';
 const MON = [
-  ['apetite', '🍽️ Apetite', ['Normal', 'Comeu menos', 'Comeu mais', 'Não comeu']],
-  ['agua', '💧 Água', ['Normal', 'Bebeu menos', 'Bebeu muito']],
-  ['xixi', '🚽 Xixi', ['Normal', 'Pouco', 'Muito', 'Fora da caixa', 'Com sangue']],
-  ['coco', '💩 Cocô', ['Normal', 'Mole', 'Duro', 'Diarreia', 'Não fez']],
-  ['sono', '😴 Sono', ['Normal', 'Dormiu mais', 'Dormiu menos']],
-  ['atividade', '🏃 Atividade', ['Normal', 'Mais quieto', 'Agitado']],
-  ['comport', '🧠 Comportamento', ['Normal', 'Isolado', 'Ansioso', 'Agressivo', 'Carente', 'Miando muito']],
-  ['pelo', '🧶 Bola de pelo', ['Não', 'Sim']],
-  ['brincou', '🎾 Brincou / enriquecimento', ['Sim', 'Pouco', 'Não']],
-  ['areia', '🪣 Caixa de areia limpa', ['Sim', 'Não']],
+  ['sono', '😴 Sono', ['Normal', 'Dormiu mais', 'Dormiu menos', 'Agitado à noite']],
+  ['atividade', '🎾 Atividade / brincou', ['Brincou bastante', 'Brincou um pouco', 'Não brincou', 'Muito parado']],
+  ['comport', '🧠 Comportamento (humor)', ['Normal', 'Carente', 'Isolado / escondido', 'Ansioso', 'Irritado / agressivo', 'Miando muito']],
+  ['areia', '🪣 Caixa de areia', ['Limpa', 'Suja']],
 ];
-const BAD = new Set(['Não comeu', 'Com sangue', 'Diarreia', 'Não fez', 'Agressivo']);
+const BAD = new Set(['Irritado / agressivo', 'Muito parado']);
 const monLevel = (v, opts) => (!v ? '' : v === opts[0] ? 'ok' : BAD.has(v) ? 'bad' : 'warn');
 const monOf = (catId, day) => S.records.find((r) => r.cat_id === catId && r.type === 'monitor' && r.date === day);
+const isFree = (cat) => (cat.extra || {}).meal_mode === 'livre';
+const lvMax = (a) => (a.includes('bad') ? 'bad' : a.includes('warn') ? 'warn' : a.length ? 'ok' : '');
+const pctLevel = (p) => (p == null ? '' : p >= 90 ? 'ok' : p >= 50 ? 'warn' : 'bad');
+const prevDay = (day) => iso(new Date(parse(day).getTime() - 86400000));
+const slotsOf = (cat) => (sortT(cat.meal_times).length ? sortT(cat.meal_times) : ['dia']);
+function mealsFrom(cat, d, given) {
+  if (isFree(cat)) return (d.free || []).map((f) => ({ h: f.h, pct: f.pct ?? null, given: true }));
+  return slotsOf(cat).map((h) => ({ h, pct: d.meals?.[h] ?? null, given: given.has(h) || d.meals?.[h] != null }));
+}
+const givenSet = (cat, day) => new Set(S.logs.filter((l) => l.cat_id === cat.id && l.log_date === day && l.kind === 'racao').map((l) => l.slot));
+function foodCalc(cat, ms) {
+  const g = ms.filter((m) => m.given), rated = g.filter((m) => m.pct != null);
+  if (!rated.length) return { n: g.length, avg: null, grams: null, left: 0 };
+  const avg = Math.round(rated.reduce((s, m) => s + m.pct, 0) / rated.length);
+  const per = cat.food_grams_per_day && !isFree(cat) ? cat.food_grams_per_day / slotsOf(cat).length : null;
+  return { n: g.length, avg, grams: per ? Math.round(rated.reduce((s, m) => s + (per * m.pct) / 100, 0)) : null, left: rated.filter((m) => m.pct < 100).length };
+}
+const foodDay = (cat, day) => foodCalc(cat, mealsFrom(cat, monOf(cat.id, day)?.data || {}, givenSet(cat, day)));
+function appetiteText(cat, t, y) {
+  if (t.avg == null) return 'Marque quanto comeu em cada refeição para ver a análise do apetite.';
+  let s = `Comeu em média ${t.avg}% do que foi oferecido${t.grams != null ? ` (cerca de ${t.grams} g)` : ''}`;
+  s += t.left ? `, deixou comida em ${t.left} ${t.left > 1 ? 'refeições' : 'refeição'}.` : ', sem deixar comida.';
+  if (y.avg != null) { const df = t.avg - y.avg; s += df > 10 ? ` Comeu mais que ontem (${y.avg}%).` : df < -10 ? ` Comeu menos que ontem (${y.avg}%).` : ` Parecido com ontem (${y.avg}%).`; }
+  return s;
+}
+function daySummary(cat, day) {
+  const d = monOf(cat.id, day)?.data || {}, f = foodDay(cat, day);
+  return { f, xixi: d.xixi || [], coco: d.coco || [], vomito: d.vomito || [], d };
+}
 function monitorForm(cat, day = todayISO()) {
-  const rec = monOf(cat.id, day), d = { ...(rec?.data || {}) };
-  const html = MON.map(([k, l, o]) => `<div style="font-size:13px;color:var(--mut);font-weight:700">${l}</div><div class="opt" data-k="${k}">${o.map((x) => `<button type="button" class="${d[k] === x ? 'on' : ''}">${esc(x)}</button>`).join('')}</div>`).join('') + FT('Observações do dia', 'notes', rec?.notes);
-  formModal(`Como ${cat.sex === 'M' ? 'o' : 'a'} ${cat.name} está ${day === todayISO() ? 'hoje' : 'em ' + fd(day)}?`, html, {
-    mount: (s) => { s.querySelectorAll('.opt').forEach((g) => g.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const on = b.classList.contains('on'); g.querySelectorAll('button').forEach((x) => x.classList.remove('on')); if (!on) b.classList.add('on'); d[g.dataset.k] = on ? null : b.textContent; })); return () => d; },
+  const rec = monOf(cat.id, day), d = JSON.parse(JSON.stringify(rec?.data || {}));
+  d.meals ||= {}; d.free ||= []; for (const k in EV) if (!Array.isArray(d[k])) d[k] = [];
+  const free = isFree(cat), slots = free ? [] : slotsOf(cat), given0 = givenSet(cat, day);
+  const given = new Set([...given0, ...Object.keys(d.meals).filter((h) => d.meals[h] != null)]);
+  const yest = foodDay(cat, prevDay(day));
+  const html = `<div class="msec"><b>🍽️ Alimentação${free ? ' (à vontade)' : ''}</b><div id="mfood"></div><div class="ana" id="mana"></div></div>
+    ${Object.entries(EV).map(([k, e]) => `<div class="msec"><b>${e.label} <span class="cnt" data-c="${k}"></span></b><div class="sub">Toque no tipo para registrar mais um.</div><div class="opt sm" data-ev="${k}">${e.types.map(([t, lv]) => `<button type="button" data-t="${esc(t)}" class="lv-${lv}">${esc(t)}</button>`).join('')}</div><div class="evl" data-l="${k}"></div></div>`).join('')}
+    ${MON.map(([k, l, o]) => `<div class="msec"><b>${l}</b><div class="opt sm" data-k="${k}">${o.map((x) => `<button type="button" class="${d[k] === x ? 'on' : ''}">${esc(x)}</button>`).join('')}</div></div>`).join('')}
+    ${FT('Observações do dia', 'notes', rec?.notes)}`;
+  formModal(`Registro ${cat.sex === 'M' ? 'do' : 'da'} ${cat.name} · ${day === todayISO() ? 'hoje' : fd(day)}`, html, {
+    mount: (s) => {
+      const food = s.querySelector('#mfood');
+      const drawFood = () => {
+        const row = (key, label, pct, isGiven) => `<div class="mrow" data-key="${esc(key)}"><span class="mh">${esc(label)}</span><div class="opt sm">${free ? '' : `<button type="button" data-p="x" class="${!isGiven ? 'on' : ''}">Não dada</button>`}${PCT.map(([p, l]) => `<button type="button" data-p="${p}" class="${isGiven && pct === p ? 'on' : ''}">${l}</button>`).join('')}${free ? '<button type="button" data-p="del">✕</button>' : ''}</div></div>`;
+        food.innerHTML = free
+          ? (d.free.map((f, i) => row(i, f.h, f.pct, true)).join('') || '<div class="empty">Nenhuma refeição registrada hoje.</div>') + `<div class="tadd" style="margin-top:6px"><input type="time" id="fh" value="${nowHM()}"><button type="button" class="sb" id="fadd">＋ Refeição</button></div>`
+          : slots.map((h) => row(h, h === 'dia' ? 'Ração do dia' : h, d.meals[h] ?? null, given.has(h))).join('');
+        s.querySelector('#mana').textContent = appetiteText(cat, foodCalc(cat, mealsFrom(cat, d, given)), yest);
+        s.querySelector('#fadd')?.addEventListener('click', () => { const h = s.querySelector('#fh').value || nowHM(); d.free.push({ h, pct: 100 }); d.free.sort((a, b) => a.h.localeCompare(b.h)); drawFood(); });
+      };
+      food.addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-p]'); if (!b) return;
+        const key = b.closest('.mrow').dataset.key, p = b.dataset.p;
+        if (free) { if (p === 'del') d.free.splice(+key, 1); else d.free[+key].pct = +p; }
+        else if (p === 'x') { given.delete(key); delete d.meals[key]; }
+        else { given.add(key); d.meals[key] = +p; }
+        drawFood();
+      });
+      const drawEv = (k) => {
+        s.querySelector(`[data-c="${k}"]`).textContent = d[k].length ? `(${d[k].length})` : '';
+        s.querySelector(`[data-l="${k}"]`).innerHTML = d[k].map((x, i) => `<span class="evc lv-${evLevel(k, x.t)}">${esc(x.h)} · ${esc(x.t)} <button type="button" data-i="${i}">✕</button></span>`).join('');
+      };
+      Object.keys(EV).forEach((k) => {
+        drawEv(k);
+        s.querySelector(`[data-ev="${k}"]`).addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; d[k].push({ h: nowHM(), t: b.dataset.t }); drawEv(k); });
+        s.querySelector(`[data-l="${k}"]`).addEventListener('click', (e) => { const i = e.target.dataset.i; if (i === undefined) return; d[k].splice(+i, 1); drawEv(k); });
+      });
+      s.querySelectorAll('.opt[data-k]').forEach((g) => g.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const on = b.classList.contains('on'); g.querySelectorAll('button').forEach((x) => x.classList.remove('on')); if (!on) b.classList.add('on'); d[g.dataset.k] = on ? null : b.textContent; }));
+      drawFood();
+      return () => d;
+    },
     onSave: async (f, getD) => {
-      const row = { cat_id: cat.id, type: 'monitor', date: day, data: getD(), notes: f.get('notes') || null };
-      const { data, error } = rec ? await sb.from('records').update(row).eq('id', rec.id).select().single() : await sb.from('records').insert(row).select().single();
+      const data = getD();
+      for (const k of Object.keys(data.meals)) if (!given.has(k)) delete data.meals[k];
+      const row = { cat_id: cat.id, type: 'monitor', date: day, data, notes: f.get('notes') || null };
+      const { data: saved, error } = rec ? await sb.from('records').update(row).eq('id', rec.id).select().single() : await sb.from('records').insert(row).select().single();
       if (error) throw error;
-      const i = S.records.findIndex((x) => x.id === data.id); if (i >= 0) S.records[i] = data; else S.records.unshift(data);
+      const i = S.records.findIndex((x) => x.id === saved.id); if (i >= 0) S.records[i] = saved; else S.records.unshift(saved);
+      const want = free ? (data.free.length ? new Set(['dia']) : new Set()) : given;
+      for (const h of want) if (!given0.has(h)) { const r = await sb.from('care_logs').insert({ cat_id: cat.id, kind: 'racao', slot: h, log_date: day }).select().single(); if (!r.error) S.logs.push(r.data); }
+      for (const h of given0) if (!want.has(h)) { await sb.from('care_logs').delete().eq('cat_id', cat.id).eq('kind', 'racao').eq('slot', h).eq('log_date', day); S.logs = S.logs.filter((l) => !(l.cat_id === cat.id && l.kind === 'racao' && l.slot === h && l.log_date === day)); }
     },
   });
 }
@@ -446,7 +520,7 @@ function viewInicio() {
   const cat = selCat(), day = todayISO(), t = tasksFor(cat, medsOf(cat.id), day), ws = weightsOf(cat.id), lw = ws[ws.length - 1];
   const logs = new Map(logsOf(cat.id).filter((l) => l.log_date === day).map((l) => [lk(l.kind, l.medication_id, l.slot), l]));
   const n = t.filter((x) => logs.has(lk(x.kind, x.med, x.slot))).length;
-  const mon = monOf(cat.id, day), filled = mon ? MON.filter(([k]) => mon.data?.[k]).length : 0;
+  const ds = daySummary(cat, day);
   const pend = t.filter((x) => !logs.has(lk(x.kind, x.med, x.slot)) && x.kind === 'remedio').map((x) => ({ icon: '💊', title: x.title, sub: x.slot === 'dia' ? 'Hoje' : `Hoje, às ${x.slot}`, badge: x.slot !== 'dia' && x.slot < nowHM() ? '<span class="bd bad">atrasado</span>' : '<span class="bd warn">pendente</span>' }));
   const nexts = upcoming(cat).slice(0, 5).map((u) => ({ icon: { vacina: '💉', parasita: '🪲', consulta: '🩺', higiene: '🛁', evento: '📅', med: '💊' }[u.type] || '📅', title: u.title, sub: u.days === 0 ? 'Hoje' : u.days < 0 ? `Atrasado ${-u.days} d` : `Daqui a ${u.days} ${u.days === 1 ? 'dia' : 'dias'}`, badge: u.days <= 3 ? dueBadge(u.date) : '' }));
   const cuid = [...pend, ...nexts];
@@ -457,7 +531,9 @@ function viewInicio() {
     <div class="stats"><div class="stat"><div class="l">⚖️ Peso atual</div><div class="v">${lw ? br(lw.kg) + ' kg' : '-'}</div><div class="sub">${lw ? 'em ' + fd(lw.measured_on) : 'sem registro'}</div></div>
       <div class="stat"><div class="l">✅ Cuidados de hoje</div><div class="v">${n}/${t.length}</div><div class="sub">${t.length - n ? `${t.length - n} pendência${t.length - n > 1 ? 's' : ''}` : 'tudo feito'}</div></div></div>
     ${section('Hoje', t.map(chk).join(''))}
-    <div class="card" data-act="monitor" data-cat="${cat.id}" style="cursor:pointer"><h2>📋 Registro do dia<span class="sp"></span><span class="bd ${filled === MON.length ? 'ok' : filled ? 'warn' : ''}">${filled}/${MON.length}</span></h2><div class="sub">Apetite, água, xixi, cocô, sono, comportamento... Toque para preencher.</div></div>
+    <div class="card" data-act="monitor" data-cat="${cat.id}" style="cursor:pointer"><h2>📋 Registro do dia<span class="sp"></span><span class="sb">Abrir</span></h2>
+      <div class="three" style="grid-template-columns:repeat(4,1fr);text-align:center"><div><span class="sub">🍽️ Comeu</span><div style="font-size:20px;font-weight:800">${ds.f.avg != null ? ds.f.avg + '%' : '-'}</div></div><div><span class="sub">🚽 Xixi</span><div style="font-size:20px;font-weight:800">${ds.xixi.length}</div></div><div><span class="sub">💩 Cocô</span><div style="font-size:20px;font-weight:800">${ds.coco.length}</div></div><div><span class="sub">🤮 Vômito</span><div style="font-size:20px;font-weight:800;${ds.vomito.length ? 'color:var(--bad)' : ''}">${ds.vomito.length}</div></div></div>
+      <div class="sub" style="margin-top:6px">Quanto comeu em cada refeição, xixi, cocô, vômito, sono, atividade e humor.</div></div>
     ${section('Evolução do peso', weightChartBig(ws))}
     ${section('Próximos cuidados', cuid.length ? cuid.map((x) => `<div class="row"><span style="font-size:24px">${x.icon}</span><div class="g"><b>${esc(x.title)}</b><span class="sub">${esc(x.sub)}</span></div>${x.badge}</div>`).join('') : '<div class="empty">Nada pendente. 🎉</div>')}`);
 }
@@ -486,7 +562,7 @@ function viewPerfil(cat) {
     ${section('⚖️ Controle de peso', `${lw ? `<div style="font-size:32px;font-weight:800">${br(lw.kg)} kg</div><div class="sub">em ${fd(lw.measured_on)}${trend ? ' · ' + esc(trend) : ''}</div>` : '<div class="empty">Nenhuma pesagem ainda.</div>'}
       ${cat.weight_goal ? `<div class="sub" style="margin-top:4px">Meta: ${br(cat.weight_goal)} kg ${goalTxt ? '· ' + goalTxt : ''}</div>` : ''}
       ${ws.length > 1 ? weightChartBig(ws) : ''}${[...ws].reverse().slice(0, 8).map((w) => `<div class="row"><div class="g">${fd(w.measured_on)}</div><b>${br(w.kg)} kg</b><button class="sb" data-act="delW" data-wid="${w.id}" style="background:none;color:var(--bad)">✕</button></div>`).join('')}`, `<button class="sb" data-act="addW" data-id="${cat.id}">＋ Peso</button>`)}
-    ${section('🍽️ Alimentação', `<div class="facts">${fact('Ração', cat.food_name)}${fact('Quantidade por dia', cat.food_grams_per_day ? br(cat.food_grams_per_day) + ' g' : '')}<div style="grid-column:1/-1"><span>Horários</span>${sortT(cat.meal_times).join(', ') || '-'}</div>${fact('Restrições', e.restricoes)}${fact('Suplementos', e.suplementos)}${fact('Petiscos / sachê', e.petisco)}${fact('Água', e.agua)}</div>
+    ${section('🍽️ Alimentação', `<div class="facts">${fact('Ração', cat.food_name)}${fact('Quantidade por dia', cat.food_grams_per_day ? br(cat.food_grams_per_day) + ' g' : '')}<div style="grid-column:1/-1"><span>Horários</span>${e.meal_mode === 'livre' ? 'À vontade (livre)' : sortT(cat.meal_times).join(', ') || '-'}</div>${fact('Restrições', e.restricoes)}${fact('Suplementos', e.suplementos)}${fact('Petiscos / sachê', e.petisco)}${fact('Água', e.agua)}</div>
       <div style="font-weight:800;margin:14px 0 4px">Mudanças de dieta</div>${dietas.length ? dietas.map((r) => `<div class="row cl" data-act="editRec" data-rid="${r.id}"><div class="g"><b>${esc(r.title || 'Mudança')}</b><span class="sub">${[fd(r.date), r.data?.motivo].filter(Boolean).map(esc).join(' · ')}</span></div></div>`).join('') : '<div class="empty">Nenhuma mudança registrada.</div>'}`,
       `<button class="sb" data-act="editFood" data-id="${cat.id}">Editar</button> <button class="sb" data-act="newRec" data-type="dieta" data-id="${cat.id}">＋ Dieta</button>`)}
     ${section('🩺 Veterinária', `<div class="facts">${fact('Nome', cat.vet_name)}${fact('Clínica', e.vet_clinica)}<div><span>Telefone / WhatsApp</span>${cat.vet_phone ? `<a href="tel:${esc(cat.vet_phone)}">${esc(cat.vet_phone)}</a>` : '-'}</div>${fact('Endereço', e.vet_end)}${fact('Emergência 24h', e.vet24)}</div>`, `<button class="sb" data-act="editVet" data-id="${cat.id}">Editar</button>`)}
@@ -508,7 +584,7 @@ function viewAgenda() {
 }
 
 /* ---------- saúde ---------- */
-const SUBS = [['monitor', '📋 Monitoramento'], ['remedios', '💊 Remédios'], ['vacinas', '💉 Vacinas'], ['parasitas', '🪲 Antiparasitários'], ['exames', '🧪 Exames'], ['consultas', '🩺 Consultas'], ['diario', '📝 Sintomas'], ['higiene', '🛁 Higiene'], ['historico', '📊 Ração e água'], ['timeline', '🕒 Linha do tempo'], ['ficha', '🩹 Ficha médica']];
+const SUBS = [['monitor', '📋 Monitoramento'], ['alimentacao', '🍽️ Ração e água'], ['remedios', '💊 Remédios'], ['vacinas', '💉 Vacinas'], ['parasitas', '🪲 Antiparasitários'], ['exames', '🧪 Exames'], ['consultas', '🩺 Consultas'], ['diario', '📝 Sintomas'], ['higiene', '🛁 Higiene'], ['timeline', '🕒 Linha do tempo'], ['ficha', '🩹 Ficha médica']];
 function viewSaude(sub) {
   if (!S.cats.length) return (app.innerHTML = page('saude', `<div class="bar"><h1>Saúde</h1></div>${emptyCats()}`));
   const cat = selCat();
@@ -516,21 +592,51 @@ function viewSaude(sub) {
     <button data-act="askGemini" data-id="${cat.id}">✨ Consultar grátis com o Gemini<small>em breve</small></button>
     <button data-act="askClaude" data-id="${cat.id}">🧡 Perguntar ao Claude<small>leva o histórico junto</small></button></div>
     <div class="sub" style="margin-top:8px">A IA orienta quando procurar a veterinária. Não faz diagnóstico nem receita remédio.</div></div>`;
-  const body = (SAUDE[sub] || SAUDE.monitor)(cat);
-  app.innerHTML = page('saude', `<div class="bar"><h1>Saúde</h1></div>${petStrip('saude/' + sub)}${ai}
-    <nav class="chips">${SUBS.map(([k, l]) => `<a href="#/saude/${k}" class="${k === sub ? 'on' : ''}">${l}</a>`).join('')}</nav>${body}`);
+  if (!SAUDE[sub]) sub = 'monitor';
+  const body = SAUDE[sub](cat), ix = SUBS.findIndex(([k]) => k === sub), prev = SUBS[(ix - 1 + SUBS.length) % SUBS.length], next = SUBS[(ix + 1) % SUBS.length];
+  app.innerHTML = page('saude', `<div class="bar"><h1>Saúde</h1></div>${petStrip('saude/' + sub)}
+    <div class="chipnav"><a class="ib" href="#/saude/${prev[0]}" aria-label="Anterior">‹</a><nav class="chips">${SUBS.map(([k, l]) => `<a href="#/saude/${k}" class="${k === sub ? 'on' : ''}">${l}</a>`).join('')}</nav><a class="ib" href="#/saude/${next[0]}" aria-label="Próximo">›</a></div>
+    ${body}
+    <div class="pnav"><a href="#/saude/${prev[0]}">‹ ${prev[1]}</a><a href="#/saude/${next[0]}">${next[1]} ›</a></div>${ai}`);
   app.querySelector('.chips a.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 const SAUDE = {
   monitor(cat) {
     const days = [...Array(14)].map((_, i) => iso(new Date(Date.now() - (13 - i) * 86400000)));
-    const rows = MON.map(([k, l, o]) => `<tr><td>${l}</td>${days.map((d) => { const v = monOf(cat.id, d)?.data?.[k]; return `<td title="${esc(v || '')}"><span class="dot ${monLevel(v, o)}"></span></td>`; }).join('')}</tr>`).join('');
-    const today = monOf(cat.id, todayISO()), alerts = [];
-    days.slice(-3).forEach((d) => { const m = monOf(cat.id, d); if (m) MON.forEach(([k, l, o]) => { const lv = monLevel(m.data?.[k], o); if (lv === 'bad' || lv === 'warn') alerts.push(`${fdShort(d)}: ${l.replace(/^\S+\s/, '')} ${m.data[k].toLowerCase()}`); }); });
-    return section('📋 Registro de hoje', today ? `<div class="sub">${MON.filter(([k]) => today.data?.[k]).length} de ${MON.length} itens preenchidos.</div>` : '<div class="empty">Ainda não preenchido hoje.</div>', `<button class="sb" data-act="monitor" data-cat="${cat.id}">${today ? 'Editar' : 'Preencher'}</button>`) +
-      (alerts.length ? section('⚠️ Mudanças nos últimos 3 dias', alerts.map((a) => `<div class="row"><div class="g">${esc(a)}</div></div>`).join('') + '<div class="sub" style="margin-top:6px">Se a mudança continuar ou piorar, vale falar com a veterinária.</div>') : '') +
-      section('Últimos 14 dias', `<div class="mgrid"><table><tr><th></th>${days.map((d) => `<th>${parse(d).getDate()}</th>`).join('')}</tr>${rows}</table></div><div class="sub" style="margin-top:8px">🟢 normal · 🟡 diferente · 🔴 atenção · cinza = não registrado. Toque em um dia antigo para editar abaixo.</div>
-        <div class="opt" style="margin-top:10px">${days.slice(-7).map((d) => `<button type="button" data-act="monitor" data-cat="${cat.id}" data-day="${d}">${fdShort(d)}</button>`).join('')}</div>`);
+    const cell = (lv, txt = '') => `<td><span class="dot ${lv}">${txt}</span></td>`;
+    const evRow = (k) => `<tr><td>${EV[k].label}</td>${days.map((d) => { const m = monOf(cat.id, d), a = m?.data?.[k] || []; return m ? cell(k === 'vomito' && !a.length ? 'ok' : lvMax(a.map((x) => evLevel(k, x.t))), a.length || '') : cell(''); }).join('')}</tr>`;
+    const rows = `<tr><td>🍽️ Comeu</td>${days.map((d) => cell(pctLevel(foodDay(cat, d).avg))).join('')}</tr>` + ['xixi', 'coco', 'vomito'].map(evRow).join('') +
+      MON.map(([k, l, o]) => `<tr><td>${l.replace(/ \(.*\)/, '')}</td>${days.map((d) => cell(monLevel(monOf(cat.id, d)?.data?.[k], o))).join('')}</tr>`).join('');
+    const t = todayISO(), ds = daySummary(cat, t), alerts = [];
+    days.slice(-3).forEach((d) => {
+      const m = monOf(cat.id, d); if (!m) return;
+      ['xixi', 'coco', 'vomito'].forEach((k) => (m.data?.[k] || []).filter((x) => evLevel(k, x.t) !== 'ok').forEach((x) => alerts.push([evLevel(k, x.t), `${fdShort(d)} ${x.h}: ${EV[k].label.replace(/^\S+\s/, '')} ${x.t.toLowerCase()}`])));
+      MON.forEach(([k, l, o]) => { const lv = monLevel(m.data?.[k], o); if (lv === 'bad' || lv === 'warn') alerts.push([lv, `${fdShort(d)}: ${l.replace(/^\S+\s/, '').replace(/ \(.*\)/, '')} ${m.data[k].toLowerCase()}`]); });
+      const f = foodDay(cat, d); if (f.avg != null && f.avg < 75) alerts.push([f.avg < 50 ? 'bad' : 'warn', `${fdShort(d)}: comeu só ${f.avg}% do oferecido`]);
+    });
+    const urgent = alerts.some(([lv]) => lv === 'bad');
+    return section('📋 Registro de hoje', `<div class="three" style="grid-template-columns:repeat(4,1fr);text-align:center;margin-bottom:8px"><div><span class="sub">🍽️ Comeu</span><div style="font-size:20px;font-weight:800">${ds.f.avg != null ? ds.f.avg + '%' : '-'}</div></div><div><span class="sub">🚽 Xixi</span><div style="font-size:20px;font-weight:800">${ds.xixi.length}</div></div><div><span class="sub">💩 Cocô</span><div style="font-size:20px;font-weight:800">${ds.coco.length}</div></div><div><span class="sub">🤮 Vômito</span><div style="font-size:20px;font-weight:800">${ds.vomito.length}</div></div></div>
+      <div class="ana">🧠 ${esc(appetiteText(cat, ds.f, foodDay(cat, prevDay(t))))}</div>`, `<button class="sb" data-act="monitor" data-cat="${cat.id}">${monOf(cat.id, t) ? 'Editar' : 'Preencher'}</button>`) +
+      (alerts.length ? section('⚠️ O que mudou nos últimos 3 dias', alerts.map(([lv, a]) => `<div class="row"><span class="dot ${lv}"></span><div class="g">${esc(a)}</div></div>`).join('') + `<div class="sub" style="margin-top:6px">${urgent ? 'Tem item em vermelho: vale falar com a veterinária logo. Sangue, esforço para fazer xixi sem sair nada ou vômito escuro pedem atendimento sem demora.' : 'Se a mudança continuar ou piorar, vale falar com a veterinária.'}</div>`) : '') +
+      section('Últimos 14 dias', `<div class="mgrid"><table><tr><th></th>${days.map((d) => `<th>${parse(d).getDate()}</th>`).join('')}</tr>${rows}</table></div><div class="sub" style="margin-top:8px">🟢 normal · 🟡 diferente · 🔴 atenção · números = quantas vezes · cinza = não registrado</div>
+        <div style="font-size:13px;color:var(--mut);font-weight:700;margin-top:12px">Editar outro dia</div><div class="opt sm">${days.slice(-7).map((d) => `<button type="button" data-act="monitor" data-cat="${cat.id}" data-day="${d}">${fdShort(d)}</button>`).join('')}</div>`);
+  },
+  alimentacao(cat) {
+    const days = [...Array(14)].map((_, i) => iso(new Date(Date.now() - i * 86400000)));
+    const water = (d) => S.logs.some((l) => l.cat_id === cat.id && l.log_date === d && l.kind === 'agua');
+    const data = days.map((d) => ({ d, ms: mealsFrom(cat, monOf(cat.id, d)?.data || {}, givenSet(cat, d)), f: foodDay(cat, d), w: water(d) }));
+    const chart = [...data].reverse(), W = 340, H = 120, bw = (W - 20) / chart.length;
+    const bars = `<svg viewBox="0 0 ${W} ${H + 18}" style="width:100%;height:auto;display:block">${[0, 50, 100].map((v) => `<line x1="18" x2="${W}" y1="${H - (v / 100) * (H - 6)}" y2="${H - (v / 100) * (H - 6)}" stroke="var(--line)"/><text x="14" y="${H - (v / 100) * (H - 6) + 3}" font-size="9" text-anchor="end" fill="var(--mut)">${v}</text>`).join('')}
+      ${chart.map((x, i) => { const v = x.f.avg; const hgt = v == null ? 0 : Math.max(2, (v / 100) * (H - 6)); return `<rect x="${20 + i * bw + 2}" y="${H - hgt}" width="${bw - 4}" height="${hgt}" rx="3" fill="${v == null ? 'var(--line)' : v >= 90 ? 'var(--ok)' : v >= 50 ? 'var(--warn)' : 'var(--bad)'}"/><text x="${20 + i * bw + bw / 2}" y="${H + 13}" font-size="9" text-anchor="middle" fill="var(--mut)">${parse(x.d).getDate()}</text>`; }).join('')}</svg>`;
+    const t = data[0], y = data[1];
+    const week = data.slice(0, 7).filter((x) => x.f.avg != null), wavg = week.length ? Math.round(week.reduce((s, x) => s + x.f.avg, 0) / week.length) : null;
+    const grams7 = data.slice(0, 7).filter((x) => x.f.grams != null);
+    return section('🧠 Análise do apetite', `<div class="ana">${esc(appetiteText(cat, t.f, y.f))}</div>
+      <div class="three" style="margin-top:10px"><div><span class="sub">Média 7 dias</span><div style="font-size:22px;font-weight:800">${wavg != null ? wavg + '%' : '-'}</div></div><div><span class="sub">Comido/dia (7 d)</span><div style="font-size:22px;font-weight:800">${grams7.length ? Math.round(grams7.reduce((s, x) => s + x.f.grams, 0) / grams7.length) + ' g' : '-'}</div></div><div><span class="sub">Água trocada</span><div style="font-size:22px;font-weight:800">${data.slice(0, 7).filter((x) => x.w).length}/7</div></div></div>`, `<button class="sb" data-act="monitor" data-cat="${cat.id}">Registrar</button>`) +
+      section('📊 Quanto comeu por dia (%)', bars) +
+      section('🗓️ Registro das refeições', data.map((x) => `<div class="row cl" data-act="monitor" data-cat="${cat.id}" data-day="${x.d}"><div class="g"><b>${x.d === todayISO() ? 'Hoje' : cap(parse(x.d).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }))}</b>
+        <span class="meals">${x.ms.length ? x.ms.map((m) => `<span class="mpill ${m.given ? pctLevel(m.pct) || 'p' : ''}" title="${esc(m.h)}">${m.h === 'dia' ? 'dia' : esc(m.h)} ${!m.given ? '✕' : m.pct != null ? m.pct + '%' : '✓'}</span>`).join('') : '<span class="sub">sem refeições</span>'}${x.w ? '<span class="mpill p">💧 água</span>' : ''}</span></div>
+        <b style="font-size:16px">${x.f.avg != null ? x.f.avg + '%' : ''}</b></div>`).join('') + '<div class="sub" style="margin-top:6px">Toque em um dia para editar. ✕ = refeição não dada · ✓ = dada sem marcar quanto comeu.</div>');
   },
   remedios(cat) {
     const meds = medsOf(cat.id), day = todayISO();
@@ -552,26 +658,13 @@ const SAUDE = {
     const resumo = Object.values(last).map((r) => `<div class="row"><div class="g"><b>${esc(r.title)}</b><span class="sub">última vez ${fd(r.date)} (${Math.max(0, -daysUntil(r.date))} dias atrás)</span></div>${r.due ? dueBadge(r.due) : ''}</div>`).join('');
     return (resumo ? section('Resumo', resumo) : '') + section('🛁 Higiene e cuidados', recList(cat, 'higiene', { meta: (r) => [r.due ? 'próxima ' + fd(r.due) : ''], empty: 'Banho, unhas, dentes, areia... registre e veja quando foi a última vez.' }), addBtn('higiene', 'Cuidado'));
   },
-  historico(cat) {
-    const lg = logsOf(cat.id), md = medsOf(cat.id), ym = S.histMonth || todayISO().slice(0, 7), today = todayISO(), by = {};
-    lg.forEach((l) => (by[l.log_date] ||= []).push(l));
-    const marks = {}, [a, b] = monthRange(ym);
-    for (let d = parse(a); iso(d) <= b; d.setDate(d.getDate() + 1)) { const k = iso(d); if (k > today) break; const exp = tasksFor(cat, md, k).length, got = (by[k] || []).length; marks[k] = got >= exp ? 'ok' : got > 0 ? 'warn' : k < today ? 'bad' : ''; }
-    const sel = S.histSel && S.histSel.startsWith(ym) ? S.histSel : today.startsWith(ym) ? today : null;
-    const name = (l) => (l.kind === 'racao' ? 'Ração' : l.kind === 'agua' ? 'Água' : md.find((m) => m.id === l.medication_id)?.name || 'Remédio') + (l.slot !== 'dia' ? ` (${l.slot})` : '');
-    const detail = sel ? ((by[sel] || []).sort((x, y) => x.done_at.localeCompare(y.done_at)).map((l) => `<div class="row"><div class="g"><b>${esc(name(l))}</b></div><span class="sub">${new Date(l.done_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>`).join('') || '<div class="empty">Nada marcado neste dia.</div>') : '';
-    const pct = (kind) => { let e = 0, g = 0; for (let i = 0; i < 7; i++) { const k = iso(new Date(Date.now() - i * 86400000)); e += tasksFor(cat, md, k).filter((t) => t.kind === kind).length; g += (by[k] || []).filter((l) => l.kind === kind).length; } return e ? Math.min(100, Math.round((g / e) * 100)) + '%' : '-'; };
-    return section('Últimos 7 dias', `<div class="three">${[['racao', 'Ração'], ['agua', 'Água'], ['remedio', 'Remédios']].map(([k, l]) => `<div><span class="sub">${l}</span><div style="font-size:24px;font-weight:800">${pct(k)}</div></div>`).join('')}</div>`) +
-      section('📊 Dia a dia', calendar(ym, marks, 'histNav', sel) + '<div class="sub" style="margin-top:8px">🟢 tudo feito · 🟡 parcial · 🔴 nada marcado</div>') +
-      (sel ? section(cap(parse(sel).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })), detail) : '');
-  },
   timeline(cat) {
     const ic = { vacina: '💉', parasita: '🪲', exame: '🧪', consulta: '🩺', diario: '📝', higiene: '🛁', evento: '📅', condicao: '🩹', dieta: '🍽️', monitor: '📋' };
     const items = [];
     S.records.filter((r) => r.cat_id === cat.id && r.date && r.type !== 'monitor').forEach((r) => items.push({ d: r.date, t: `${ic[r.type] || '•'} ${r.title || SPEC[r.type]?.label || r.type}`, s: SPEC[r.type]?.label || '', rid: r.id }));
     weightsOf(cat.id).forEach((w) => items.push({ d: w.measured_on, t: `⚖️ Pesagem: ${br(w.kg)} kg`, s: 'peso' }));
     medsOf(cat.id).forEach((m) => m.start_date && items.push({ d: m.start_date, t: `💊 Início: ${m.name}`, s: m.dose || 'remédio' }));
-    S.records.filter((r) => r.cat_id === cat.id && r.type === 'monitor').forEach((r) => { const bad = MON.filter(([k, , o]) => monLevel(r.data?.[k], o) === 'bad').map(([k]) => r.data[k]); if (bad.length) items.push({ d: r.date, t: `⚠️ ${bad.join(', ')}`, s: 'registro do dia' }); });
+    S.records.filter((r) => r.cat_id === cat.id && r.type === 'monitor').forEach((r) => { const bad = [...MON.filter(([k, , o]) => monLevel(r.data?.[k], o) === 'bad').map(([k]) => r.data[k]), ...['xixi', 'coco', 'vomito'].flatMap((k) => (r.data?.[k] || []).filter((x) => evLevel(k, x.t) === 'bad').map((x) => `${EV[k].label.replace(/^\S+\s/, '')}: ${x.t.toLowerCase()}`))]; if (bad.length) items.push({ d: r.date, t: `⚠️ ${bad.join(', ')}`, s: 'registro do dia' }); });
     if (cat.birth_date) items.push({ d: cat.birth_date, t: '🎂 Nascimento', s: '' });
     items.sort((a, b) => b.d.localeCompare(a.d));
     return section('🕒 Linha do tempo', items.length ? `<div class="tl">${items.map((x) => `<div class="tli" ${x.rid ? `data-act="editRec" data-rid="${x.rid}" style="cursor:pointer"` : ''}><div class="m">${fd(x.d)}${x.s ? ' · ' + esc(x.s) : ''}</div><b>${esc(x.t)}</b></div>`).join('')}</div>` : '<div class="empty">Conforme você registra vacinas, exames, consultas e pesagens, a trajetória aparece aqui.</div>');
@@ -644,7 +737,7 @@ function catSummary(cat) {
   const meds = medsOf(cat.id).filter((m) => m.active); if (meds.length) L.push(`Remédios em uso: ${meds.map((m) => `${m.name} ${m.dose || ''} ${sortT(m.times).join('/')}`.trim()).join('; ')}.`);
   const sint = recs(cat.id, 'diario').filter((r) => r.date >= since); if (sint.length) L.push(`Sintomas nos últimos 30 dias: ${sint.map((r) => `${fd(r.date)} ${r.title}${r.data?.int ? ' (' + r.data.int + ')' : ''}${r.notes ? ': ' + r.notes : ''}`).join('; ')}.`);
   const mons = [...Array(7)].map((_, i) => iso(new Date(Date.now() - i * 86400000))).map((d) => [d, monOf(cat.id, d)]).filter(([, m]) => m);
-  if (mons.length) L.push(`Registro diário (últimos 7 dias): ${mons.map(([d, m]) => `${fd(d)}: ${MON.filter(([k]) => m.data?.[k]).map(([k, l]) => `${l.replace(/^\S+\s/, '')} ${m.data[k].toLowerCase()}`).join(', ')}${m.notes ? '. Obs: ' + m.notes : ''}`).join(' | ')}.`);
+  if (mons.length) L.push(`Registro diário (últimos 7 dias): ${mons.map(([d, m]) => { const f = foodDay(cat, d), x = m.data || {}; return `${fd(d)}: ${[f.avg != null ? `comeu ${f.avg}% do oferecido` : '', ...['xixi', 'coco', 'vomito'].map((k) => (x[k] || []).length ? `${EV[k].label.replace(/^\S+\s/, '').toLowerCase()} ${x[k].length}x (${x[k].map((e) => e.t.toLowerCase()).join(', ')})` : ''), ...MON.filter(([k]) => x[k]).map(([k, l]) => `${l.replace(/^\S+\s/, '').replace(/ \(.*\)/, '').toLowerCase()} ${x[k].toLowerCase()}`)].filter(Boolean).join(', ')}${m.notes ? '. Obs: ' + m.notes : ''}`; }).join(' | ')}.`);
   const ex = recs(cat.id, 'exame').slice(0, 3); if (ex.length) L.push(`Exames recentes: ${ex.map((r) => `${fd(r.date)} ${r.title || ''}: ${(r.data?.ind || []).map((i) => `${i.nome} ${br(i.valor)}${i.unid ? ' ' + i.unid : ''}${i.min != null || i.max != null ? ` (ref ${i.min ?? ''}-${i.max ?? ''})` : ''}`).join(', ')}`).join(' | ')}.`);
   const vac = recs(cat.id, 'vacina').slice(0, 3); if (vac.length) L.push(`Vacinas: ${vac.map((r) => `${r.title} em ${fd(r.date)}`).join('; ')}.`);
   return L.join('\n');
@@ -732,9 +825,9 @@ const ACT = {
   async delW(el) { if (!confirm('Apagar esta pesagem?')) return; const { error } = await sb.from('weights').delete().eq('id', el.dataset.wid); if (error) return fail(error); S.weights = S.weights.filter((w) => w.id !== el.dataset.wid); render(); },
   editFood(el) {
     const cat = catFrom(el), e = cat.extra || {};
-    formModal('Alimentação', `${F('Ração (marca / linha)', 'food', cat.food_name)}${F('Quantidade por dia (g)', 'grams', cat.food_grams_per_day ?? '', 'text', 'inputmode="decimal"')}${timesField('Horários da ração', cat.meal_times)}${F('Restrições alimentares', 'restricoes', e.restricoes)}${F('Suplementos prescritos', 'suplementos', e.suplementos)}${F('Petiscos / sachê', 'petisco', e.petisco)}${F('Água (fonte, pote, observações)', 'agua', e.agua)}`, {
+    formModal('Alimentação', `<label class="f">Como você oferece a ração?<select name="mode"><option value="horarios" ${(e.meal_mode || 'horarios') === 'horarios' ? 'selected' : ''}>Em horários fixos</option><option value="livre" ${e.meal_mode === 'livre' ? 'selected' : ''}>À vontade (livre, o pote fica cheio)</option></select></label>${F('Ração (marca / linha)', 'food', cat.food_name)}${F('Quantidade por dia (g)', 'grams', cat.food_grams_per_day ?? '', 'text', 'inputmode="decimal"')}${timesField('Horários da ração (só para horários fixos)', cat.meal_times)}${F('Restrições alimentares', 'restricoes', e.restricoes)}${F('Suplementos prescritos', 'suplementos', e.suplementos)}${F('Petiscos / sachê', 'petisco', e.petisco)}${F('Água (fonte, pote, observações)', 'agua', e.agua)}`, {
       mount: (s) => mountTimes(s),
-      onSave: async (f, getT) => { const g = num(f.get('grams')); await saveCat(cat, { food_name: f.get('food') || null, food_grams_per_day: g > 0 ? g : null, meal_times: getT(), extra: { ...e, restricoes: f.get('restricoes') || null, suplementos: f.get('suplementos') || null, petisco: f.get('petisco') || null, agua: f.get('agua') || null } }); },
+      onSave: async (f, getT) => { const g = num(f.get('grams')); await saveCat(cat, { food_name: f.get('food') || null, food_grams_per_day: g > 0 ? g : null, meal_times: getT(), extra: { ...e, meal_mode: f.get('mode') || 'horarios', restricoes: f.get('restricoes') || null, suplementos: f.get('suplementos') || null, petisco: f.get('petisco') || null, agua: f.get('agua') || null } }); },
     });
   },
   editVet(el) {
