@@ -196,3 +196,5 @@ label.f textarea{min-height:72px;resize:vertical}
 .hb{padding:8px 0;border-bottom:1px solid var(--line)}.hb:last-of-type{border:0}.hb>b{display:block;margin-bottom:4px}
 .hl{display:grid;grid-template-columns:74px 1fr auto;gap:8px;font-size:13.5px;padding:2px 0}.hl i{font-style:normal;font-weight:800}
 .chips button{flex-shrink:0;padding:8px 13px;border-radius:14px;border:0;background:var(--card);color:var(--mut);font:inherit;font-weight:700;font-size:14px;white-space:nowrap;cursor:pointer}.chips button.on{background:var(--p);color:var(--onp)}
+.hm{border-top:1px solid var(--line);padding:6px 0}.hm summary{cursor:pointer;font-weight:800;padding:6px 0;text-transform:capitalize;list-style:none}.hm summary::before{content:'▸ ';color:var(--mut)}.hm[open] summary::before{content:'▾ '}.hm summary .sub{text-transform:none;font-weight:600}
+.qt tr.pick td{background:color-mix(in srgb,var(--ok) 10%,transparent)}.pkb{border:0;background:none;font-size:18px;cursor:pointer}

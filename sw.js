@@ -1,5 +1,5 @@
 // Rede primeiro (sempre pega a versão nova), cache como reserva quando estiver sem internet
-const CACHE = 'gatos-v7';
+const CACHE = 'gatos-v8';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => {

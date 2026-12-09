@@ -514,7 +514,7 @@ async function render() {
     if (v === 'pets' && p[1]) { const c = catById(p[1]); if (c) return viewPerfil(c); }
     if (v === 'emergencia') return viewEmergencia();
     if (v === 'cotacao') return viewCotacao();
-    ({ pets: viewPets, agenda: viewAgenda, saude: () => viewSaude(p[1] || 'monitor'), perfil: viewTutor, config: viewConfig }[v] || viewInicio)();
+    ({ pets: () => viewConfig('pets'), agenda: viewAgenda, saude: () => viewSaude(p[1] || 'monitor'), perfil: () => viewConfig('tutor'), config: () => viewConfig(p[1]) }[v] || viewInicio)();
   } catch (e) { fail(e); }
 }
 window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
@@ -568,7 +568,7 @@ function weightChartBig(pts) {
 function viewInicio() {
   const nome = S.settings.tutor?.nome, nb = bellItems().length;
   const head = `<div class="bar"><div style="flex:1"><div class="sub">Bem-vinda${nome ? ', ' + esc(nome.split(' ')[0]) : ''}</div><h1>Meus gatos</h1></div>
-    <button class="ib bell" data-act="bell" aria-label="O que falta hoje">🔔${nb ? `<em>${nb}</em>` : ''}</button><button class="ib" data-go="#/agenda" aria-label="Agenda">📅</button><button class="ib" data-go="#/pets" aria-label="Meus pets">🐾</button><button class="ib" data-go="#/perfil" aria-label="Perfil">👤</button><button class="ib" data-go="#/config" aria-label="Configurações">⚙️</button></div>`;
+    <button class="ib bell" data-act="bell" aria-label="O que falta hoje">🔔${nb ? `<em>${nb}</em>` : ''}</button><button class="ib" data-go="#/agenda" aria-label="Agenda">📅</button><button class="ib" data-go="#/config" aria-label="Configurações">⚙️</button></div>`;
   if (!S.cats.length) return (app.innerHTML = page('inicio', head + emptyCats()));
   const cat = selCat(), day = todayISO(), t = tasksFor(cat, medsOf(cat.id), day), ws = weightsOf(cat.id), lw = ws[ws.length - 1];
   const logs = new Map(logsOf(cat.id).filter((l) => l.log_date === day).map((l) => [lk(l.kind, l.medication_id, l.slot), l]));
@@ -594,10 +594,10 @@ function viewInicio() {
 }
 
 /* ---------- pets ---------- */
-function viewPets() {
+function petsGrid() {
   const cards = S.cats.map((c) => { const u = photoNow(c.photo_path), ws = weightsOf(c.id), lw = ws[ws.length - 1];
     return `<div class="cc" data-go="#/pets/${c.id}"><div class="ph">${u ? `<img src="${esc(u)}" alt="">` : '🐱'}</div><div class="in"><div class="nm">${esc(c.name)}</div><div class="sub">${esc([age(c.birth_date), { F: 'fêmea', M: 'macho' }[c.sex], lw ? br(lw.kg) + ' kg' : ''].filter(Boolean).join(' · ') || 'Toque para completar o perfil')}</div></div></div>`; }).join('');
-  app.innerHTML = page('', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1 style="flex:1">Meus pets</h1><button class="sb" data-act="addCat">＋ Adicionar gato</button></div><div class="sub" style="margin:-6px 2px 12px">Toque em um gato para ver e editar o perfil dele.</div><div class="grid">${cards}<div class="cc addc" data-act="addCat">＋ Adicionar gato</div></div>`);
+  return `<div class="bar" style="margin:0 0 6px"><div class="sub" style="flex:1">Toque em um gato para ver e editar o perfil dele.</div><button class="sb" data-act="addCat">＋ Adicionar gato</button></div><div class="grid">${cards}<div class="cc addc" data-act="addCat">＋ Adicionar gato</div></div>`;
 }
 function heroHTML(cat, back) {
   const u = photoNow(cat.photo_path), w = weightsOf(cat.id), lw = w[w.length - 1];
@@ -612,7 +612,7 @@ function viewPerfil(cat) {
   if (lw && pw) { const d = Math.round((lw.kg - pw.kg) * 100) / 100; trend = d === 0 ? 'estável' : `${d > 0 ? '+' : ''}${br(d.toFixed(2))} kg desde ${fd(pw.measured_on)}`; }
   const goalTxt = cat.weight_goal && lw ? (() => { const d = Math.round((lw.kg - cat.weight_goal) * 100) / 100; return d === 0 ? 'na meta 🎯' : `${br(Math.abs(d).toFixed(2))} kg ${d > 0 ? 'acima' : 'abaixo'} da meta`; })() : '';
   const dietas = recs(cat.id, 'dieta');
-  app.innerHTML = page('', `${heroHTML(cat, '#/pets')}
+  app.innerHTML = page('', `${heroHTML(cat, '#/config/pets')}
     ${section('📋 Dados', `<div class="facts">${fact('Nome', cat.name)}${fact('Nascimento', fd(cat.birth_date))}${fact('Sexo', { F: 'Fêmea', M: 'Macho' }[cat.sex])}${fact('Raça', cat.breed)}${fact('Pelagem', cat.color)}${fact('Castrado(a)', cat.neutered === true ? 'Sim' + (e.castr ? ' em ' + fd(e.castr) : '') : cat.neutered === false ? 'Não' : '')}${fact('Microchip', cat.microchip)}${fact('Tipo sanguíneo', e.sangue)}${fact('Origem', e.origem)}${fact('Seguro / plano', e.plano)}</div>`, `<button class="sb" data-act="editCat" data-id="${cat.id}">Editar</button>`)}
     ${section('⚖️ Controle de peso', `${lw ? `<div style="font-size:32px;font-weight:800">${br(lw.kg)} kg</div><div class="sub">em ${fd(lw.measured_on)}${trend ? ' · ' + esc(trend) : ''}</div>` : '<div class="empty">Nenhuma pesagem ainda.</div>'}
       ${cat.weight_goal ? `<div class="sub" style="margin-top:4px">Meta: ${br(cat.weight_goal)} kg ${goalTxt ? '· ' + goalTxt : ''}</div>` : ''}
@@ -637,13 +637,18 @@ function viewAgenda() {
   const week = [...Array(7)].map((_, i) => { const d = iso(new Date(Date.now() + (off * 7 + i) * 86400000)); const n = all.filter((x) => x.date === d).length; return `<div class="wd ${d === today ? 'td' : ''} ${d === S.agDay ? 'on' : ''}" data-act="agDay" data-d="${d}"><span>${parse(d).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</span><b>${parse(d).getDate()}</b><i class="${n ? 'p' : ''}"></i></div>`; }).join('');
   const row = (u) => `<div class="row cl" data-act="editRec" data-type="${u.type || ''}" data-rid="${u.rid || ''}" data-med="${u.med || ''}" data-id="${u.cat.id}">
       <span style="font-size:22px">${ic[u.type] || '📅'}</span><div class="g"><b>${esc(u.title)}</b><span class="sub">${esc(u.cat.name)} · ${esc(u.kind)} · ${fd(u.date)}${u.hora ? ' às ' + esc(u.hora) : ''}</span></div>${dueBadge(u.date, 'agendado')}</div>`;
-  const dayItems = S.agDay ? all.filter((x) => x.date === S.agDay) : [];
+  const tl = { vacina: 'Vacina', parasita: 'Antiparasitário', consulta: 'Consulta', higiene: 'Cuidado', evento: 'Compromisso', exame: 'Exame' };
+  const past = S.records.filter((r) => tl[r.type] && r.date && r.date < today).map((r) => ({ date: r.date, title: r.title || tl[r.type], kind: tl[r.type], type: r.type, rid: r.id, hora: r.data?.hora, cat: catById(r.cat_id) })).filter((x) => x.cat).sort((a, b) => b.date.localeCompare(a.date));
+  const dayItems = S.agDay ? [...past.filter((x) => x.date === S.agDay), ...all.filter((x) => x.date === S.agDay)] : [];
+  const months = {}; past.forEach((x) => (months[x.date.slice(0, 7)] ||= []).push(x));
+  const histBox = Object.keys(months).length ? section('📚 Histórico', Object.entries(months).map(([m, l], i) => `<details class="hm" ${i === 0 ? 'open' : ''}><summary>${parse(m + '-01').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })} <span class="sub">· ${l.length}</span></summary>${l.map(row).join('')}</details>`).join('')) : '';
   const dayBox = S.agDay ? section(`📌 ${parse(S.agDay).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' })}`, dayItems.length ? dayItems.map(row).join('') : `<div class="empty">Nada marcado nesse dia.</div>`, `<button class="sb" data-act="agDay" data-d="">Ver tudo</button>`) : '';
   app.innerHTML = page('', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1 style="flex:1">Agenda</h1>${S.cats.length ? '<button class="sb" data-act="newRec" data-type="evento">＋ Compromisso</button>' : ''}</div>
     <div class="wkn"><button class="ib" data-act="agWeek" data-n="-1" aria-label="Semana anterior">‹</button><div class="week">${week}</div><button class="ib" data-act="agWeek" data-n="1" aria-label="Próxima semana">›</button></div>
     <div class="sub" style="margin:-4px 2px 12px;text-align:center">Toque em um dia para ver o que tem marcado. A bolinha indica compromisso.</div>
     ${S.agDay ? dayBox : Object.keys(groups).length ? ['Atrasados', 'Hoje', 'Amanhã', 'Próximos 7 dias', 'Mais pra frente'].filter((g) => groups[g]).map((g) => section(g, groups[g].map(row).join(''))).join('')
       : section('Nada agendado', '<div class="empty">Consultas, reforços de vacina, antiparasitários, retornos e fim de tratamento aparecem aqui sozinhos. Use “＋ Compromisso” para marcar uma consulta ou check-up.</div>')}
+    ${S.agDay ? '' : histBox}
     <div class="sub" style="margin:4px">As tarefas do dia (ração, água, areia, remédio) ficam no 🔔 do Início.</div>`);
 }
 
@@ -771,31 +776,40 @@ const ppk = (q) => (q.preco > 0 && q.peso_kg > 0 ? q.preco / q.peso_kg : null);
 const QCAT = [['racao', '🍽️', 'Ração', 'Golden'], ['areia', '🪣', 'Areia', 'Pipicat'], ['petisco', '🍬', 'Petisco/sachê', 'Whiskas'], ['outro', '📦', 'Outros', 'Produto']];
 function viewCotacao() {
   const cat = S.qCat || 'racao', [, cic, clab, ph] = QCAT.find((x) => x[0] === cat);
-  const qd = (q) => q.data || q.created_at?.slice(0, 10) || todayISO(), recent = iso(new Date(Date.now() - 45 * 86400000));
+  const qd = (q) => q.data || q.created_at?.slice(0, 10) || todayISO(), mon = (d) => d.slice(0, 7), curM = mon(todayISO());
+  const mlabel = (m) => parse(m + '-01').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   const qs = S.quotes.filter((q) => (q.categoria || 'racao') === cat).sort((a, b) => qd(a).localeCompare(qd(b)));
-  const valid = qs.filter((q) => ppk(q) && qd(q) >= recent), best = valid.length ? valid.reduce((a, b) => (ppk(a) <= ppk(b) ? a : b)) : null;
-  const row = (q) => `<tr class="${best && q && q.id === best.id ? 'best' : ''}" data-qid="${q?.id || ''}">
+  const groups = {}; qs.forEach((q) => (groups[mon(qd(q))] ||= []).push(q));
+  const bestOf = (l) => { const v = l.filter(ppk); return v.length ? v.reduce((a, b) => (ppk(a) <= ppk(b) ? a : b)) : null; };
+  const row = (q, best) => `<tr class="${best && q && q.id === best.id ? 'best' : ''} ${q?.escolhido ? 'pick' : ''}" data-qid="${q?.id || ''}">
     <td><input data-f="data" type="date" value="${q ? esc(qd(q)) : todayISO()}"></td><td><input data-f="loja" value="${esc(q?.loja)}" placeholder="Cobasi"></td><td><input data-f="marca" value="${esc(q?.marca)}" placeholder="${ph}"></td>
     <td><input data-f="peso_kg" inputmode="decimal" value="${q?.peso_kg != null ? br(q.peso_kg) : ''}" placeholder="10,1"></td><td><input data-f="preco" inputmode="decimal" value="${q?.preco != null ? br(q.preco) : ''}" placeholder="150"></td>
-    <td class="pk">${q && ppk(q) ? 'R$ ' + br(ppk(q).toFixed(2)) + (best && q.id === best.id ? ' 🏆' : '') : ''}</td><td>${q ? `<button data-act="delQ" data-qid="${q.id}">✕</button>` : ''}</td></tr>`;
+    <td class="pk">${q && ppk(q) ? 'R$ ' + br(ppk(q).toFixed(2)) + (best && q.id === best.id ? ' 🏆' : '') : ''}</td>
+    <td>${q ? `<button class="pkb ${q.escolhido ? 'on' : ''}" data-act="qPick" data-qid="${q.id}" title="Marcar como escolhido">${q.escolhido ? '✅' : '☐'}</button>` : ''}</td><td>${q ? `<button data-act="delQ" data-qid="${q.id}">✕</button>` : ''}</td></tr>`;
+  const table = (l, withNew) => { const best = bestOf(l); return `<table class="qt"><tr><th>Data</th><th>Loja</th><th>Marca</th><th>Peso (kg)</th><th>Preço (R$)</th><th>R$/kg</th><th>Escolhido</th><th></th></tr>${l.map((q) => row(q, best)).join('')}${withNew ? row(null) : ''}</table>`; };
+  const cur = groups[curM] || [], best = bestOf(cur), pick = cur.find((q) => q.escolhido);
+  const pastM = Object.keys(groups).filter((m) => m !== curM).sort().reverse();
+  const hist = pastM.map((m) => { const l = groups[m], b = bestOf(l), pk = l.find((q) => q.escolhido);
+    return `<details class="hm"><summary>${mlabel(m)} <span class="sub">· ${l.length} preço${l.length > 1 ? 's' : ''}${pk ? ` · ✅ ${esc(pk.marca || '')}${pk.loja ? ' na ' + esc(pk.loja) : ''}${ppk(pk) ? ' R$ ' + br(ppk(pk).toFixed(2)) + '/kg' : ''}` : b ? ` · 🏆 ${esc(b.marca || '')} R$ ${br(ppk(b).toFixed(2))}/kg` : ''}</span></summary><div style="overflow-x:auto">${table(l, false)}</div></details>`; }).join('');
   const byBrand = {}; qs.filter(ppk).forEach((q) => (byBrand[(q.marca || 'Sem marca').trim()] ||= []).push(q));
-  const hist = Object.entries(byBrand).map(([m, l]) => `<div class="hb"><b>${esc(m)}</b>${l.map((q, i) => { const pr = i ? ppk(l[i - 1]) : null, d = pr ? ppk(q) - pr : 0; return `<div class="hl"><span>${fd(qd(q))}</span><span>${esc(q.loja || '-')} · ${br(q.peso_kg)} kg</span><span>R$ ${br(ppk(q).toFixed(2))}/kg ${pr ? (Math.abs(d) < 0.005 ? '<i class="sub">=</i>' : d > 0 ? '<i style="color:var(--bad)">▲</i>' : '<i style="color:var(--ok)">▼</i>') : ''}</span></div>`; }).join('')}</div>`).join('');
+  const evo = Object.entries(byBrand).filter(([, l]) => l.length > 1).map(([m, l]) => `<div class="hb"><b>${esc(m)}</b>${l.map((q, i) => { const pr = i ? ppk(l[i - 1]) : null, d = pr ? ppk(q) - pr : 0; return `<div class="hl"><span>${fd(qd(q))}</span><span>${esc(q.loja || '-')} · ${br(q.peso_kg)} kg</span><span>R$ ${br(ppk(q).toFixed(2))}/kg ${pr ? (Math.abs(d) < 0.005 ? '<i class="sub">=</i>' : d > 0 ? '<i style="color:var(--bad)">▲</i>' : '<i style="color:var(--ok)">▼</i>') : ''}</span></div>`; }).join('')}</div>`).join('');
   app.innerHTML = page('cotacao', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1>🛒 Cotação</h1></div>
     <div class="chips" style="margin-bottom:12px">${QCAT.map(([k, i, l]) => `<button class="chip ${k === cat ? 'on' : ''}" data-act="qCat" data-k="${k}">${i} ${l}</button>`).join('')}</div>
-    ${best ? `<div class="card" style="border:2px solid var(--ok)"><div class="sub">🏆 ${clab}: mais em conta por quilo (últimos 45 dias)</div><div style="font-size:22px;font-weight:800">${esc(best.marca || '')}${best.loja ? ' na ' + esc(best.loja) : ''}</div><div>R$ ${br(ppk(best).toFixed(2))}/kg · ${br(best.peso_kg)} kg por R$ ${br((+best.preco).toFixed(2))} · ${fd(qd(best))}</div>
-      ${valid.length > 1 ? (() => { const worst = valid.reduce((a, b) => (ppk(a) >= ppk(b) ? a : b)); const dif = (ppk(worst) - ppk(best)) * best.peso_kg; return dif > 0.009 ? `<div class="sub" style="margin-top:4px">Economia de R$ ${br(dif.toFixed(2))} em ${br(best.peso_kg)} kg comparado com a opção mais cara.</div>` : ''; })() : ''}</div>` : ''}
-    <div class="card" style="overflow-x:auto"><div style="font-weight:800;margin-bottom:8px">${cic} Preços de ${clab.toLowerCase()}</div><table class="qt" id="qt"><tr><th>Data</th><th>Loja</th><th>Marca</th><th>Peso (kg)</th><th>Preço (R$)</th><th>R$/kg</th><th></th></tr>${qs.map(row).join('')}${row(null)}</table>
-      <div class="sub" style="margin-top:8px">Preencha a linha em branco: ela salva sozinha e abre outra embaixo. Para sachê ou petisco, coloque o peso em kg (85 g = 0,085).</div></div>
-    ${hist ? section('📈 Histórico de preços por marca', hist + '<div class="sub" style="margin-top:6px">▲ subiu · ▼ baixou em relação à cotação anterior da mesma marca.</div>') : ''}`);
-  document.getElementById('qt').addEventListener('change', async (e) => {
-    const tr = e.target.closest('tr'); if (!tr) return;
+    ${best ? `<div class="card" style="border:2px solid var(--ok)"><div class="sub">🏆 ${clab}: mais em conta por quilo neste mês</div><div style="font-size:22px;font-weight:800">${esc(best.marca || '')}${best.loja ? ' na ' + esc(best.loja) : ''}</div><div>R$ ${br(ppk(best).toFixed(2))}/kg · ${br(best.peso_kg)} kg por R$ ${br((+best.preco).toFixed(2))}</div>
+      ${pick ? `<div style="margin-top:6px">✅ Escolhido: <b>${esc(pick.marca || '')}${pick.loja ? ' na ' + esc(pick.loja) : ''}</b>${ppk(pick) ? ` · R$ ${br(ppk(pick).toFixed(2))}/kg` : ''}</div>` : ''}</div>` : ''}
+    <div class="card" style="overflow-x:auto" id="qwrap"><div style="font-weight:800;margin-bottom:8px">${cic} Cotação de ${mlabel(curM)}</div>${table(cur, true)}
+      <div class="sub" style="margin-top:8px">Preencha a linha em branco: ela salva sozinha e abre outra embaixo. Marque ☐ no que você comprou. ${cat === 'petisco' ? 'Para sachê, coloque o peso em kg (85 g = 0,085).' : ''}</div>
+      ${hist ? `<div style="font-weight:800;margin:16px 0 4px">📚 Cotações anteriores</div><div class="sub" style="margin-bottom:6px">Cada mês fica salvo aqui. Toque para abrir.</div>${hist}` : '<div class="sub" style="margin-top:8px">📚 No mês que vem, esta cotação vai para o histórico e uma tabela nova começa.</div>'}</div>
+    ${evo ? section('📈 Evolução do preço por marca', evo + '<div class="sub" style="margin-top:6px">▲ subiu · ▼ baixou em relação à cotação anterior da mesma marca.</div>') : ''}`);
+  document.getElementById('qwrap').addEventListener('change', async (e) => {
+    const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.f) return;
     const vals = {}; tr.querySelectorAll('input').forEach((i) => { const f = i.dataset.f; vals[f] = f === 'loja' || f === 'marca' ? i.value.trim() || null : f === 'data' ? i.value || todayISO() : num(i.value); });
     try {
       if (tr.dataset.qid) { const { data, error } = await sb.from('price_quotes').update(vals).eq('id', tr.dataset.qid).select().single(); if (error) throw error; S.quotes[S.quotes.findIndex((q) => q.id === data.id)] = data; }
       else if (['loja', 'marca', 'peso_kg', 'preco'].some((k) => vals[k] !== null)) { const { data, error } = await sb.from('price_quotes').insert({ ...vals, categoria: cat }).select().single(); if (error) throw error; S.quotes.push(data); }
       else return;
       const focusF = document.activeElement?.dataset?.f; viewCotacao();
-      if (!tr.dataset.qid && focusF) document.querySelector(`#qt tr:nth-last-child(2) input[data-f="${focusF}"]`)?.focus();
+      if (!tr.dataset.qid && focusF) document.querySelector(`#qwrap > table tr:nth-last-child(2) input[data-f="${focusF}"]`)?.focus();
     } catch (err) { fail(err); }
   });
 }
@@ -826,6 +840,15 @@ const ACT = {
   agDay: (el) => { S.agDay = el.dataset.d === S.agDay ? '' : el.dataset.d; viewAgenda(); },
   agWeek: (el) => { S.agOff = (S.agOff || 0) + +el.dataset.n; S.agDay = ''; viewAgenda(); },
   qCat: (el) => { S.qCat = el.dataset.k; viewCotacao(); },
+  async qPick(el) {
+    const q = S.quotes.find((x) => x.id === el.dataset.qid); if (!q) return;
+    const m = (x) => (x.data || x.created_at || '').slice(0, 7), on = !q.escolhido;
+    const others = S.quotes.filter((x) => x.id !== q.id && x.escolhido && (x.categoria || 'racao') === (q.categoria || 'racao') && m(x) === m(q));
+    try {
+      if (on && others.length) { const { error } = await sb.from('price_quotes').update({ escolhido: false }).in('id', others.map((x) => x.id)); if (error) throw error; others.forEach((x) => (x.escolhido = false)); }
+      const { error } = await sb.from('price_quotes').update({ escolhido: on }).eq('id', q.id); if (error) throw error; q.escolhido = on; viewCotacao();
+    } catch (e) { fail(e); }
+  },
   pview: (el) => viewPhoto(photoNow(el.dataset.path)),
   sel: (el) => { setSel(el.dataset.id); location.hash === '#/' + el.dataset.r ? render() : (location.hash = '#/' + el.dataset.r); },
   exitEmg: () => { document.body.classList.remove('epage'); location.hash = '#/inicio'; },
@@ -919,7 +942,7 @@ const ACT = {
     const { error } = await sb.from('cats').delete().eq('id', cat.id); if (error) return fail(error);
     if (cat.photo_path) sb.storage.from('fotos').remove([cat.photo_path]);
     S.cats = S.cats.filter((c) => c.id !== cat.id); ['meds', 'logs', 'records', 'weights'].forEach((k) => (S[k] = S[k].filter((x) => x.cat_id !== cat.id)));
-    if (S.sel === cat.id) S.sel = S.cats[0]?.id || null; location.hash = '#/pets';
+    if (S.sel === cat.id) S.sel = S.cats[0]?.id || null; location.hash = '#/config/pets';
   },
   async delQ(el) { const { error } = await sb.from('price_quotes').delete().eq('id', el.dataset.qid); if (error) return fail(error); S.quotes = S.quotes.filter((q) => q.id !== el.dataset.qid); viewCotacao(); },
   async preset(el) { const p = PRESETS[el.dataset.k]; await saveSettings({ theme: { p: p.p, a: p.a, bg: p.bg, mode: p.mode, font: p.font, preset: el.dataset.k } }); viewConfig(); },
@@ -980,30 +1003,34 @@ function medForm(cat, m) {
 }
 
 /* ---------- perfil / configurações ---------- */
-function viewTutor() {
-  const tu = S.settings.tutor || {};
-  app.innerHTML = page('', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1>👤 Meu perfil</h1></div>
-    ${section('Tutor(a)', `<form id="tuf">${F('Nome', 'nome', tu.nome)}<div class="two">${F('Telefone', 'tel', tu.tel, 'tel')}${F('E-mail', 'email', tu.email || user.email, 'email')}</div>${F('Endereço', 'end', tu.end)}
-      <div style="font-weight:800;margin:6px 0 10px">🚨 Contato de emergência</div><div class="two">${F('Nome', 'emNome', tu.emNome)}${F('Telefone', 'emTel', tu.emTel, 'tel')}</div>${FL('Parentesco / relação', 'emRel', ['Mãe', 'Pai', 'Irmã', 'Irmão', 'Amiga', 'Amigo', 'Vizinho(a)'], tu.emRel)}
-      <button class="btn">Salvar</button></form>`)}
-    <div class="sub" style="margin:4px">Esses dados aparecem no modo emergência de cada gato.</div>`);
-  document.getElementById('tuf').onsubmit = async (e) => { e.preventDefault(); await saveSettings({ tutor: Object.fromEntries(new FormData(e.target)) }); toast('Dados salvos'); };
-}
-function viewConfig() {
-  const t = { ...PRESETS.clara, ...S.settings.theme };
-  if (!document.getElementById('allfonts')) { const l = document.createElement('link'); l.id = 'allfonts'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?' + FONTS.map((f) => 'family=' + encodeURIComponent(f) + ':wght@700').join('&') + '&display=swap'; document.head.appendChild(l); }
-  app.innerHTML = page('', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1>⚙️ Configurações</h1></div>
-    ${section('🎨 Aparência', `<div class="sub" style="margin-bottom:10px">Escolha um tema pronto ou monte o seu.</div>
+const CFG = [['aparencia', '🎨 Aparência'], ['conta', '🔐 Conta'], ['tutor', '👤 Tutor'], ['pets', '🐾 Pets']];
+function viewConfig(sub) {
+  sub = CFG.some(([k]) => k === sub) ? sub : 'aparencia';
+  const t = { ...PRESETS.clara, ...S.settings.theme }, tu = S.settings.tutor || {};
+  if (sub === 'aparencia' && !document.getElementById('allfonts')) { const l = document.createElement('link'); l.id = 'allfonts'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?' + FONTS.map((f) => 'family=' + encodeURIComponent(f) + ':wght@700').join('&') + '&display=swap'; document.head.appendChild(l); }
+  const body = {
+    aparencia: () => section('🎨 Aparência', `<div class="sub" style="margin-bottom:10px">Escolha um tema pronto ou monte o seu.</div>
       <div class="presets">${Object.entries(PRESETS).map(([k, p]) => `<div class="pre ${t.preset === k ? 'on' : ''}" data-act="preset" data-k="${k}" style="background:${p.bg};color:${p.mode === 'escuro' ? '#f3f0ea' : '#1f1d29'};font-family:'${p.font}'">
         <div class="sw"><i style="background:${p.p}"></i><i style="background:${p.a}"></i></div><b>${p.name}</b></div>`).join('')}</div>
       <form id="thf"><div class="three">${F('Cor principal', 'p', t.p, 'color')}${F('Cor de destaque', 'a', t.a, 'color')}${F('Fundo', 'bg', t.bg, 'color')}</div>
       <div class="two"><label class="f">Modo<select name="mode"><option ${t.mode === 'claro' ? 'selected' : ''}>claro</option><option ${t.mode === 'escuro' ? 'selected' : ''}>escuro</option></select></label>
       <label class="f">Fonte<select name="font">${FONTS.map((x) => `<option ${x === t.font ? 'selected' : ''} style="font-family:'${x}'">${x}</option>`).join('')}</select></label></div>
-      <button class="btn">Salvar aparência</button></form>`)}
-    ${section('🔐 Conta', `<div class="sub" style="margin-bottom:10px">Entrou como ${esc(user.email)}</div><button class="btn gh" data-act="chpw" style="border:1.5px solid var(--line)">Trocar senha</button><button class="btn dg" data-act="logout">Sair da conta</button>`)}`);
+      <button class="btn">Salvar aparência</button></form>`),
+    conta: () => section('🔐 Conta', `<div class="sub" style="margin-bottom:10px">Entrou como ${esc(user.email)}</div><button class="btn gh" data-act="chpw" style="border:1.5px solid var(--line)">Trocar senha</button><button class="btn dg" data-act="logout">Sair da conta</button>`),
+    tutor: () => section('👤 Tutor(a)', `<form id="tuf">${F('Nome', 'nome', tu.nome)}<div class="two">${F('Telefone', 'tel', tu.tel, 'tel')}${F('E-mail', 'email', tu.email || user.email, 'email')}</div>${F('Endereço', 'end', tu.end)}
+      <div style="font-weight:800;margin:6px 0 10px">🚨 Contato de emergência</div><div class="two">${F('Nome', 'emNome', tu.emNome)}${F('Telefone', 'emTel', tu.emTel, 'tel')}</div>${FL('Parentesco / relação', 'emRel', ['Mãe', 'Pai', 'Irmã', 'Irmão', 'Amiga', 'Amigo', 'Vizinho(a)'], tu.emRel)}
+      <button class="btn">Salvar</button></form><div class="sub" style="margin-top:8px">Esses dados aparecem no modo emergência de cada gato.</div>`),
+    pets: () => petsGrid(),
+  }[sub]();
+  app.innerHTML = page('', `<div class="bar"><button class="ib" data-go="#/inicio" aria-label="Voltar">‹</button><h1>⚙️ Configurações</h1></div>
+    <nav class="chips">${CFG.map(([k, l]) => `<a href="#/config/${k}" class="${k === sub ? 'on' : ''}">${l}</a>`).join('')}</nav>${body}`);
   const thf = document.getElementById('thf');
-  thf.oninput = () => { const f = new FormData(thf); applyTheme({ p: f.get('p'), a: f.get('a'), bg: f.get('bg'), mode: f.get('mode'), font: f.get('font') }); };
-  thf.onsubmit = async (e) => { e.preventDefault(); const f = new FormData(thf); await saveSettings({ theme: { p: f.get('p'), a: f.get('a'), bg: f.get('bg'), mode: f.get('mode'), font: f.get('font'), preset: null } }); toast('Aparência salva'); viewConfig(); };
+  if (thf) {
+    thf.oninput = () => { const f = new FormData(thf); applyTheme({ p: f.get('p'), a: f.get('a'), bg: f.get('bg'), mode: f.get('mode'), font: f.get('font') }); };
+    thf.onsubmit = async (e) => { e.preventDefault(); const f = new FormData(thf); await saveSettings({ theme: { p: f.get('p'), a: f.get('a'), bg: f.get('bg'), mode: f.get('mode'), font: f.get('font'), preset: null } }); toast('Aparência salva'); viewConfig('aparencia'); };
+  }
+  const tuf = document.getElementById('tuf');
+  if (tuf) tuf.onsubmit = async (e) => { e.preventDefault(); await saveSettings({ tutor: Object.fromEntries(new FormData(e.target)) }); toast('Dados salvos'); };
 }
 async function saveSettings(patch) {
   S.settings = { ...S.settings, ...patch };
