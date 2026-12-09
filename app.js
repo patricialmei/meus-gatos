@@ -125,8 +125,16 @@ function renderLogin(msg = '') {
         <label class="f">Senha<input type="password" name="password" autocomplete="current-password" required></label>
         ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
         <button class="btn" type="submit">Entrar</button>
+        <button class="btn ghost" type="button" id="forgot">Esqueci minha senha</button>
       </form>
     </div>`;
+  document.getElementById('forgot').addEventListener('click', async () => {
+    const email = document.querySelector('#login-form [name=email]').value.trim();
+    if (!email) return renderLogin('Digite seu e-mail acima e toque de novo em "Esqueci minha senha".');
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    if (error) return renderLogin(error.message);
+    renderLogin('Pronto! Se esse e-mail tiver conta, chegou um link para criar uma senha nova. Veja também o spam.');
+  });
   document.getElementById('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -136,8 +144,37 @@ function renderLogin(msg = '') {
   });
 }
 
+let recovering = false;
+function renderNewPassword(msg = '') {
+  app.innerHTML = `
+    <div class="login">
+      <div class="logo">🔑</div>
+      <h1>Nova senha</h1>
+      <div class="sub">Crie a senha que você vai usar para entrar</div>
+      <form id="pw-form">
+        <label class="f">Nova senha<input type="password" name="p1" autocomplete="new-password" minlength="6" required></label>
+        <label class="f">Repita a senha<input type="password" name="p2" autocomplete="new-password" minlength="6" required></label>
+        ${msg ? `<div class="err">${esc(msg)}</div>` : ''}
+        <button class="btn" type="submit">Salvar senha</button>
+      </form>
+    </div>`;
+  document.getElementById('pw-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    if (f.get('p1') !== f.get('p2')) return renderNewPassword('As senhas não são iguais.');
+    e.target.querySelector('button').disabled = true;
+    const { error } = await sb.auth.updateUser({ password: f.get('p1') });
+    if (error) return renderNewPassword(error.message);
+    recovering = false;
+    toast('Senha alterada!');
+    location.hash = '#/';
+    route();
+  });
+}
+
 /* ---------- roteamento ---------- */
 async function route() {
+  if (recovering) return renderNewPassword();
   if (!user) return renderLogin();
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   try {
@@ -524,9 +561,10 @@ function catForm(cat) {
 }
 
 /* ---------- início ---------- */
-sb.auth.onAuthStateChange((_event, session) => {
+sb.auth.onAuthStateChange((event, session) => {
   const was = user?.id;
   user = session?.user || null;
+  if (event === 'PASSWORD_RECOVERY') { recovering = true; return renderNewPassword(); }
   if (user?.id !== was) route();
 });
 const { data: { session } } = await sb.auth.getSession();
